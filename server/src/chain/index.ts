@@ -107,6 +107,14 @@ export class PaymentChain {
     });
     return logs[0]?.args ?? null;
   }
+
+  /** The Expired event for a knock, if any, from the same start block. */
+  async expiredLog(id: Hex) {
+    const logs = await this.pub.getContractEvents({
+      address: this.contract, abi: knockBondAbi, eventName: "Expired", args: { knockId: id }, fromBlock: this.fromBlock,
+    });
+    return logs[0]?.args ?? null;
+  }
 }
 
 export class TermsChain {

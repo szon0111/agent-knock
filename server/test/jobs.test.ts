@@ -169,6 +169,39 @@ describe("sweeper", () => {
     expect((await knockRow(h, k.knockId)).state).toBe("junked");
   });
 
+  test("a Refunded knock with no Replied or Expired log in range stays held, never expired by guess", async () => {
+    const k = await held();
+    const hash = await ownerWallet().writeContract({
+      address: h.fx.bond, abi: knockBondAbi, functionName: "reply", args: [k.knockId, keccak256(toBytes("real reply"))],
+    });
+    const replyBlock = (await h.pub.waitForTransactionReceipt({ hash })).blockNumber;
+    const t = createTestClient({ chain: foundry, mode: "anvil", transport: http(h.anvil.rpcUrl) });
+    await t.mine({ blocks: 2 });
+    const p = h.runtime.payment! as unknown as { fromBlock: bigint };
+    const saved = p.fromBlock;
+    p.fromBlock = replyBlock + 1n; // e.g. PAYMENT_FROM_BLOCK set for another deployment
+    try {
+      await h.runtime.jobs.sweepOnce();
+      expect((await knockRow(h, k.knockId)).state).toBe("held");
+    } finally {
+      p.fromBlock = saved;
+    }
+    await h.runtime.jobs.sweepOnce();
+    expect((await knockRow(h, k.knockId)).state).toBe("replied");
+  });
+
+  test("a knock expired on-chain by someone else is synced as expired from its Expired log", async () => {
+    const k = await held();
+    const t = createTestClient({ chain: foundry, mode: "anvil", transport: http(h.anvil.rpcUrl) });
+    await t.increaseTime({ seconds: 301 });
+    await t.mine({ blocks: 1 });
+    const stranger = createWalletClient({ account: h.stranger, chain: foundry, transport: http(h.anvil.rpcUrl) });
+    const hash = await stranger.writeContract({ address: h.fx.bond, abi: knockBondAbi, functionName: "expire", args: [k.knockId] });
+    await h.pub.waitForTransactionReceipt({ hash });
+    await h.runtime.jobs.sweepOnce();
+    expect((await knockRow(h, k.knockId)).state).toBe("expired");
+  });
+
   test("past replyBy by block time: expire refunds the payer", async () => {
     const k = await held();
     const before = await payerBalance(h);

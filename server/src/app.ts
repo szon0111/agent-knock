@@ -44,7 +44,7 @@ export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime; startupR
     maxSize: 64 * 1024,
     onError: (c) => c.json({ error: "body_too_large", message: "request body is over 64 KB" }, 413),
   });
-  const postOnly: MiddlewareHandler = (c, next) => (c.req.method === "POST" ? limit(c, next) : next());
+  const postOnly: MiddlewareHandler = (c, next) => (c.req.method === "POST" || c.req.method === "PUT" ? limit(c, next) : next());
   app.use("/i/*", postOnly);
   app.use("/knocks/*", postOnly);
 
@@ -58,6 +58,8 @@ export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime; startupR
   if (rt) mountKnockRoutes(app, rt);
   if (rt) {
     app.use("/auth/*", postOnly);
+    app.use("/owners/*", postOnly);
+    app.use("/inbox/*", postOnly);
     mountOwnerRoutes(app, rt);
   }
 

@@ -1,0 +1,133 @@
+import { and, eq, gt, sql } from "drizzle-orm";
+import { getAddress, recoverTypedDataAddress, zeroAddress, type Address, type Hex, type TransactionReceipt } from "viem";
+import { knockBondDomain, knockBondTypes } from "@agent-knock/shared";
+import { inboxes, relays, type Knock } from "../db/schema";
+import { ApiError } from "../errors";
+import { KnockService } from "../knocks/service";
+import type { Runtime } from "../runtime";
+import { delegateAccount } from "./delegate";
+import { boolField, nowSec, sigField, textField, uintIn } from "./input";
+
+export const MIN_REPLY_WINDOW = 60n;
+export const MAX_REPLY_WINDOW = 2_592_000n;
+const UINT64_MAX = 2n ** 64n - 1n;
+const UINT256_MAX = 2n ** 256n - 1n;
+
+export class OwnerService {
+  constructor(protected rt: Runtime) {}
+
+  protected get db() {
+    return this.rt.db;
+  }
+
+  protected master(): Hex {
+    const m = this.rt.config.delegateMasterSecret;
+    if (!m) throw new ApiError(503, "not_configured", "the delegate is not configured on this server");
+    return m;
+  }
+
+  /** Recovers a typed-data signer; any malformed signature is a 401, never a 500. */
+  protected async signer(args: Parameters<typeof recoverTypedDataAddress>[0]): Promise<Address> {
+    try {
+      return getAddress(await recoverTypedDataAddress(args));
+    } catch {
+      throw new ApiError(401, "bad_signature", "the signature does not match");
+    }
+  }
+
+  protected async relay(send: () => Promise<TransactionReceipt>): Promise<TransactionReceipt> {
+    try {
+      return await send();
+    } catch (e) {
+      console.error("[relay]", (e as Error).message);
+      throw new ApiError(409, "relay_reverted", "the transaction would revert, so nothing was sent");
+    }
+  }
+
+  private async checkRelayCap(owner: Address) {
+    const since = new Date(Date.now() - 86_400_000);
+    const [r] = await this.db.select({ n: sql<number>`count(*)::int` }).from(relays)
+      .where(and(eq(relays.owner, owner), gt(relays.createdAt, since)));
+    if (r!.n >= this.rt.config.relayPerOwnerPerDay) {
+      throw new ApiError(429, "relay_limit", "too many terms or delegate changes today; try again tomorrow");
+    }
+  }
+
+  private deadline(v: unknown): bigint {
+    const d = uintIn(v, 0n, UINT256_MAX, "deadline");
+    if (d <= nowSec()) throw new ApiError(400, "deadline_passed", "the signature's deadline has passed");
+    return d;
+  }
+
+  async setTerms(owner: Address, b: Record<string, unknown>) {
+    const { terms } = this.rt.readyParts();
+    const amountUsd = uintIn(b.amountUsd, 1n, UINT64_MAX, "amountUsd");
+    const replyWindow = uintIn(b.replyWindow, MIN_REPLY_WINDOW, MAX_REPLY_WINDOW, "replyWindow");
+    const active = boolField(b.active, "active");
+    const deadline = this.deadline(b.deadline);
+    const signature = sigField(b.signature);
+    const nonce = await terms.nonces(owner);
+    const signer = await this.signer({
+      domain: knockBondDomain(terms.chainId, terms.contract), types: knockBondTypes, primaryType: "SetTerms",
+      message: { owner, amountUsd, replyWindow, active, nonce, deadline }, signature,
+    });
+    if (signer !== owner) throw new ApiError(401, "bad_signature", "the signature does not match");
+    await this.checkRelayCap(owner);
+    const receipt = await this.relay(() => terms.send("setTermsBySig", [owner, amountUsd, replyWindow, active, deadline, signature]));
+    await this.db.insert(relays).values({ owner, kind: "terms", txHash: receipt.transactionHash });
+    return { txHash: receipt.transactionHash };
+  }
+
+  async setDelegate(owner: Address, b: Record<string, unknown>) {
+    const { payment } = this.rt.readyParts();
+    const derived = delegateAccount(this.master(), owner).address;
+    const on = boolField(b.on, "on");
+    const delegate = on ? derived : zeroAddress;
+    const deadline = this.deadline(b.deadline);
+    const signature = sigField(b.signature);
+    const nonce = await payment.nonces(owner);
+    const signer = await this.signer({
+      domain: knockBondDomain(payment.chainId, payment.contract), types: knockBondTypes, primaryType: "SetDelegate",
+      message: { owner, delegate, nonce, deadline }, signature,
+    });
+    if (signer !== owner) throw new ApiError(401, "bad_signature", "the signature does not match");
+    await this.checkRelayCap(owner);
+    const receipt = await this.relay(() => payment.send("setDelegateBySig", [owner, delegate, deadline, signature]));
+    await this.db.insert(relays).values({ owner, kind: "delegate", txHash: receipt.transactionHash });
+    await this.db.insert(inboxes).values({ owner, delegateAddress: derived, delegateOn: on })
+      .onConflictDoUpdate({ target: inboxes.owner, set: { delegateAddress: derived, delegateOn: on } });
+    return { txHash: receipt.transactionHash, delegate };
+  }
+
+  async setNote(owner: Address, b: Record<string, unknown>) {
+    const note = textField(b.note, 500, "note", true);
+    await this.db.insert(inboxes).values({ owner, note }).onConflictDoUpdate({ target: inboxes.owner, set: { note } });
+    return { note };
+  }
+
+  async inbox(owner: Address) {
+    const rows = await new KnockService(this.rt).listDelivered(owner);
+    const [box] = await this.db.select().from(inboxes).where(eq(inboxes.owner, owner));
+    const master = this.rt.config.delegateMasterSecret;
+    const derived = master ? delegateAccount(master, owner).address : null;
+    let delegateOn = false;
+    if (this.rt.isReady() && derived) {
+      try {
+        delegateOn = (await this.rt.readyParts().payment.delegateOf(owner)) === derived;
+      } catch (e) {
+        console.error("[inbox] chain read failed:", (e as Error).message);
+      }
+    }
+    // Exact shape the web app reads (Plan 3W, web/src/api/types.ts). The web reads nonces from the chain itself.
+    return { owner, note: box?.note ?? "", delegateAddress: derived, delegateOn, knocks: rows.map((k) => this.view(k)) };
+  }
+
+  /** amount: raw units, decimal string. replyBy: Unix seconds, decimal string. */
+  protected view(k: Knock) {
+    return {
+      knockId: k.id, state: k.state, payer: getAddress(k.payer), message: k.message, amount: k.amount, replyBy: k.replyBy,
+      summary: k.agentSummary, suggestion: k.agentSuggestion, draft: k.agentDraft,
+      replyText: k.replyText, repliedBy: k.repliedBy, createdAt: k.createdAt.toISOString(),
+    };
+  }
+}

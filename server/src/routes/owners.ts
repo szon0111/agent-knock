@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import { ApiError } from "../errors";
 import { OwnerAuth } from "../owners/auth";
 import { ownerGuard } from "../owners/guard";
+import { OwnerService } from "../owners/service";
 import type { Runtime } from "../runtime";
 
 export async function jsonBody(c: Context): Promise<Record<string, unknown>> {
@@ -26,4 +27,13 @@ export function mountOwnerRoutes(app: Hono, rt: Runtime): void {
     return c.json({ ok: true });
   });
   app.get("/auth/me", async (c) => c.json({ owner: await auth.owner(c) }));
+
+  const owners = new OwnerService(rt);
+  app.use("/owners/*", guard);
+  app.use("/inbox", guard);
+  app.use("/inbox/*", guard);
+  app.post("/owners/terms", async (c) => c.json(await owners.setTerms(await auth.owner(c), await jsonBody(c))));
+  app.post("/owners/delegate", async (c) => c.json(await owners.setDelegate(await auth.owner(c), await jsonBody(c))));
+  app.put("/inbox/note", async (c) => c.json(await owners.setNote(await auth.owner(c), await jsonBody(c))));
+  app.get("/inbox", async (c) => c.json(await owners.inbox(await auth.owner(c))));
 }

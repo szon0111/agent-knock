@@ -4132,3 +4132,34 @@ Expected: `Visit your newly deployed app at https://agent-knock.fly.dev/`.
 
 Run: `curl -s https://agent-knock.fly.dev/api/ip; echo; curl -s https://agent-knock.fly.dev/api/config; echo`
 Expected: `{"ip":"209.71.120.156"}`, then JSON with `"hspMode":"live","ready":false` and a `notReadyReason` starting with `get_chain_config failed` (HSP has not allowlisted the IP yet) or naming the missing chain settings. If `/api/ip` does not return `209.71.120.156`, stop and report.
+
+---
+
+## Amendments from the plan review (binding; apply in the named task and step)
+
+Fable reviewed this plan on 2026-11-30 and agreed with all nine author rulings, on condition that fixes A1 to A8 are applied. A9 to A11 are cheap hardening and are applied too. Each amendment overrides the plan text that it names. Each one gets its own test where stated, and a `Ruling:` line in the ledger.
+
+- **A1. Three more sender checks.** Applies to Task 10 Step 5 (`checks.ts`), Task 1 Step 5 (`paymentTarget`) and Task 10 Step 1 (`.env.example`).
+  - **Quote cap:** fail with `token_total_above_cap` when `tokenTotalRaw > expected + expected / 10`. The cap is a `RunOptions` value, with a default of 10%.
+  - **Pinned token:** add the env value `PAYMENT_TOKEN_ADDRESS` and add `token` to `Pinned`. Fail with `pinned_token` on a mismatch.
+  - **Typed-data chain:** fail with `eip712_chain` when the EIP-712 domain `chainId` differs from `pinned.chainId`.
+  - **Tests and display:** add one test for each check in Step 2. Step 6 shows the amount in decimal form with the token symbol, as well as in raw units.
+- **A2. `submit` state holes.** Applies to Task 8 Step 3.
+  - **Null mandate:** before the transition, return `409 bad_state` if `paymentMandateJson` is null.
+  - **Definite refusal:** when `submit_payment` fails with an `HspError` other than 30043, call `query_payment`. If the status is not one of the eight in `HspStatus`, change the state from `submitted` to `quoted`, clear the mandate, and return `409 requote_required`. Transport errors keep the current behaviour.
+  - **Test:** `failNext("submit_payment", 50000)` leaves the knock `quoted`.
+- **A3. Guarded fail.** Applies to Task 7 Step 4. `fail()` becomes `transition(db, id, ["created","quoted"], "failed", …)`.
+- **A4. Knocks stuck in `submitted`.** Applies to Task 9 Step 3 (`deliver`).
+  1. **Crash after `refundShort`:** if the state is `None`, the balance is 0, and the deposit address has code, set `refunded_short`.
+  2. **Already settled on the chain:** if the on-chain state is `Refunded` or `Forfeited`, change `submitted` to `held` with the chain's `amount` and `replyBy`, without calling `onDelivered`, so that the sweeper syncs the knock.
+  3. **Never reached HSP:** after `cart_expiry`, if `hspStatus` is not one of the eight statuses and the balance is 0, set `failed` with the reason "never submitted".
+  4. **Tests:** add tests for cases 1 and 2.
+- **A5. Prepared values stay unchanged.** Applies to Task 2 Step 4 (`schema.ts`, `sql.ts`). Store `prepared` as `text`, not `jsonb`, because `jsonb` reorders keys. `serializePrepared` and `deserializePrepared` keep the exact JSON string.
+- **A6. Log start block.** Applies to Task 5 Step 3. Add `PAYMENT_FROM_BLOCK` (the deploy block; default 0) to `Config`, and use it as `fromBlock` for the event-log reads.
+- **A7. Reply-window range.** Applies to Task 7 Step 4. Return `409 terms_invalid` when `replyWindow < 60` or `> 2592000`. Add a test.
+- **A8. No live knocks on a RAM database.** Applies to Task 6 Step 4. If `hspMode === "live"` and `pgliteDir` is null, the runtime stays not ready, with the reason "no durable database". Add a test.
+- **A9. Two guards.** Applies to Task 6 Step 4.
+  - **Stand-in route:** refuse `/hsp-standin/mcp` when a `Fly-Client-IP` header is present.
+  - **Body size:** put Hono `bodyLimit` (64 KB) on the POST routes.
+- **A10. Root `.env.example`.** Applies to Task 2. List every new server env name, with no values.
+- **A11. Plain-text HSP errors.** Applies to Task 4 Step 3. When `res.isError` is true and the text is not JSON, throw `HspError(text, null, tool)`.

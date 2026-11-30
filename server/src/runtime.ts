@@ -4,6 +4,7 @@ import { ConfigError, type Config, type HspMode } from "./config";
 import { createDb, type Db } from "./db";
 import { ApiError } from "./errors";
 import { McpHspClient } from "./hsp/client";
+import { Jobs } from "./jobs";
 import { Standin } from "./hsp/standin";
 import type { ChainConfig, HspClient } from "./hsp/types";
 
@@ -30,10 +31,13 @@ export class Runtime {
   terms: TermsChain | null = null;
   notReadyReason: NotReadyReason | null = "starting";
   private loop: ReturnType<typeof setInterval> | null = null;
+  readonly jobs: Jobs;
 
   private constructor(
     readonly config: Config, readonly db: Db, readonly hsp: HspClient, readonly standin: Standin | null,
-  ) {}
+  ) {
+    this.jobs = new Jobs(this);
+  }
 
   /**
    * Builds the runtime. In standin mode with no HSP_URL, the stand-in is
@@ -117,6 +121,10 @@ export class Runtime {
     void tick();
   }
 
+  startJobs(): void {
+    this.jobs.start();
+  }
+
   isReady(): boolean {
     return this.notReadyReason === null;
   }
@@ -143,6 +151,7 @@ export class Runtime {
   }
 
   stop(): void {
+    this.jobs.stop();
     if (this.loop) clearInterval(this.loop);
     this.loop = null;
   }

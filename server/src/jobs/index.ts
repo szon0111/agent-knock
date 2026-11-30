@@ -1,0 +1,180 @@
+import { eq } from "drizzle-orm";
+import type { Address, Hex } from "viem";
+import { KnockChainState } from "../chain";
+import { knocks, type Knock } from "../db/schema";
+import { transition } from "../db/transition";
+import { HSP_STATUSES } from "../hsp/types";
+import type { Runtime } from "../runtime";
+
+export interface JobHooks {
+  /** Called once after a knock becomes `held`. Plan 3 runs the receiving agent here. */
+  onDelivered?: (knockId: string) => Promise<void>;
+}
+
+/**
+ * Poller (every POLL_MS) and sweeper (every SWEEP_MS). Both work from the
+ * database and read on-chain state before every transaction, so a restart or
+ * an overlapping tick cannot open or expire a knock twice.
+ */
+export class Jobs {
+  private polling = false;
+  private sweeping = false;
+  private timers: ReturnType<typeof setInterval>[] = [];
+
+  constructor(private rt: Runtime, private hooks: JobHooks = {}) {}
+
+  setHooks(h: JobHooks) {
+    this.hooks = h;
+  }
+
+  start() {
+    this.stop();
+    this.timers.push(
+      setInterval(() => void this.pollOnce(), this.rt.config.pollMs),
+      setInterval(() => void this.sweepOnce(), this.rt.config.sweepMs),
+    );
+  }
+
+  stop() {
+    for (const t of this.timers) clearInterval(t);
+    this.timers = [];
+  }
+
+  private get db() {
+    return this.rt.db;
+  }
+
+  async pollOnce(): Promise<number> {
+    if (this.polling || !this.rt.isReady()) return 0;
+    this.polling = true;
+    try {
+      const rows = await this.db.select().from(knocks).where(eq(knocks.state, "submitted"));
+      for (const r of rows) {
+        try {
+          await this.pollKnock(r);
+        } catch (e) {
+          console.error(`[poller] ${r.id}: ${(e as Error).message}`);
+        }
+      }
+      return rows.length;
+    } finally {
+      this.polling = false;
+    }
+  }
+
+  private async pollKnock(r: Knock) {
+    const q = await this.rt.hsp.queryPayment({ flowId: r.flowId! }, { knockId: r.id });
+    await this.db.update(knocks).set({
+      hspStatus: q.status,
+      attributionVerified: q.attributionVerified,
+      paymentTx: q.txSignature ?? r.paymentTx,
+      statusReason: q.statusReason ?? r.statusReason,
+    }).where(eq(knocks.id, r.id));
+    if (q.status === "payment-failed") {
+      await transition(this.db, r.id, ["submitted"], "failed", { statusReason: q.statusReason ?? "payment failed" });
+      return;
+    }
+    if (q.status === "payment-safe" || q.status === "payment-finalized") return this.deliver(r);
+    // A4.3: HSP knows no payment for this flow (the submit never reached it) and the order has
+    // expired. With nothing at the deposit address, nothing can still arrive: fail the knock.
+    if (!HSP_STATUSES.includes(q.status) && r.cartExpiry.getTime() < Date.now()) {
+      if ((await this.rt.payment!.balanceOf(r.depositAddress as Address)) === 0n) {
+        await transition(this.db, r.id, ["submitted"], "failed", { statusReason: "never_submitted" });
+      }
+    }
+  }
+
+  private params(r: Knock) {
+    return [r.owner, r.payer, r.token, BigInt(r.amount), BigInt(r.replyWindow), r.messageHash, r.nonce] as const;
+  }
+
+  private async deliver(r: Knock): Promise<void> {
+    const p = this.rt.payment!;
+    const id = r.id as Hex;
+    const onChain = await p.readKnock(id);
+    if (onChain.state === KnockChainState.Held) return this.markHeld(r.id, onChain.amount, onChain.replyBy);
+    if (onChain.state !== KnockChainState.None) {
+      // A4.2: opened and already settled on-chain (Refunded or Forfeited) while the row said submitted.
+      // Record it as held with the chain's values, without delivering; the sweeper then syncs the outcome.
+      await transition(this.db, r.id, ["submitted"], "held", {
+        amount: onChain.amount.toString(), replyBy: onChain.replyBy.toString(),
+      });
+      return;
+    }
+    const balance = await p.balanceOf(r.depositAddress as Address);
+    if (balance === 0n) {
+      // A4.1: a vault exists only after a sweep. With no knock and no balance, refundShort already ran
+      // (the server stopped before it recorded that).
+      const code = await p.pub.getCode({ address: r.depositAddress as Address });
+      if (code && code !== "0x") {
+        await transition(this.db, r.id, ["submitted"], "refunded_short", { statusReason: "short deposit refunded to the payer" });
+      }
+      return; // otherwise the RPC may lag HSP; retry next tick
+    }
+    if (balance < BigInt(r.amount)) return this.refundShort(r, `deposit ${balance} is below ${r.amount}`);
+    try {
+      await p.send("open", this.params(r));
+    } catch (e) {
+      // A fee-on-transfer token can deliver less to KnockBond than the vault holds.
+      if (/ShortDeposit/.test((e as Error).message)) return this.refundShort(r, "less than the deposit reached KnockBond");
+      throw e;
+    }
+    const k = await p.readKnock(id);
+    if (k.state !== KnockChainState.Held) throw new Error("open succeeded but the knock is not Held");
+    await this.markHeld(r.id, k.amount, k.replyBy);
+  }
+
+  private async refundShort(r: Knock, reason: string) {
+    await this.rt.payment!.send("refundShort", this.params(r));
+    await transition(this.db, r.id, ["submitted"], "refunded_short", { statusReason: `${reason}; refunded to the payer` });
+  }
+
+  private async markHeld(id: string, amount: bigint, replyBy: bigint) {
+    const row = await transition(this.db, id, ["submitted"], "held", {
+      amount: amount.toString(), replyBy: replyBy.toString(), deliveredAt: new Date(),
+    });
+    if (row && this.hooks.onDelivered) {
+      await this.hooks.onDelivered(id).catch((e) => console.error(`[deliver] ${id}: ${(e as Error).message}`));
+    }
+  }
+
+  async sweepOnce(): Promise<number> {
+    if (this.sweeping || !this.rt.isReady()) return 0;
+    this.sweeping = true;
+    try {
+      const p = this.rt.payment!;
+      const now = await p.blockTime();
+      const rows = await this.db.select().from(knocks).where(eq(knocks.state, "held"));
+      let changed = 0;
+      for (const r of rows) {
+        try {
+          const k = await p.readKnock(r.id as Hex);
+          if (k.state === KnockChainState.Held) {
+            if (now > k.replyBy) {
+              await p.send("expire", [r.id]);
+              if (await transition(this.db, r.id, ["held"], "expired")) changed++;
+            }
+          } else if (await this.syncSettled(r, k.state)) {
+            changed++;
+          }
+        } catch (e) {
+          console.error(`[sweeper] ${r.id}: ${(e as Error).message}`);
+        }
+      }
+      return changed;
+    } finally {
+      this.sweeping = false;
+    }
+  }
+
+  /** A held knock that was settled on-chain by someone else: record what happened. */
+  private async syncSettled(r: Knock, state: number): Promise<boolean> {
+    if (state === KnockChainState.Forfeited) return !!(await transition(this.db, r.id, ["held"], "junked"));
+    if (state === KnockChainState.Refunded) {
+      const rep = await this.rt.payment!.repliedLog(r.id as Hex);
+      if (rep) return !!(await transition(this.db, r.id, ["held"], "replied", { replyHash: rep.replyHash, repliedBy: rep.by }));
+      return !!(await transition(this.db, r.id, ["held"], "expired"));
+    }
+    return false;
+  }
+}

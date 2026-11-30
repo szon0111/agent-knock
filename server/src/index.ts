@@ -9,6 +9,7 @@ let runtime: Runtime | undefined;
 try {
   runtime = await Runtime.create(loadConfig(process.env), { selfUrl: `http://127.0.0.1:${port}/hsp-standin/mcp` });
   runtime.startConfigLoop();
+  runtime.startJobs();
 } catch (e) {
   console.error("[startup] running without knock routes:", (e as Error).message);
 }

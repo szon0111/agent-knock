@@ -7,6 +7,11 @@ import { McpHspClient } from "./hsp/client";
 import { Standin } from "./hsp/standin";
 import type { ChainConfig, HspClient } from "./hsp/types";
 
+/** The only reasons a client ever sees for "not ready". Details stay in the server log. */
+export type NotReadyReason =
+  | "starting" | "hsp_unreachable" | "token_decimals_unsupported" | "chain_settings_missing"
+  | "payment_rpc_unreachable" | "payment_chain_mismatch" | "no_durable_database";
+
 export interface ApiConfig {
   termsChainId: number | null;
   termsContract: Address | null;
@@ -16,14 +21,14 @@ export interface ApiConfig {
   decimals: number | null;
   hspMode: HspMode;
   ready: boolean;
-  notReadyReason: string | null;
+  notReadyReason: NotReadyReason | null;
 }
 
 export class Runtime {
   chainConfig: ChainConfig | null = null;
   payment: PaymentChain | null = null;
   terms: TermsChain | null = null;
-  notReadyReason: string | null = "starting";
+  notReadyReason: NotReadyReason | null = "starting";
   private loop: ReturnType<typeof setInterval> | null = null;
 
   private constructor(
@@ -47,7 +52,12 @@ export class Runtime {
     return new Runtime(config, db, hsp, standin);
   }
 
-  private notReady(reason: string): false {
+  /**
+   * Sets a fixed, public reason code. `detail` (which may hold RPC URLs or
+   * HSP gateway text) goes to the server log only, never to a client.
+   */
+  private notReady(reason: NotReadyReason, detail?: string): false {
+    if (detail) console.error(`[runtime] not ready (${reason}): ${detail}`);
     this.notReadyReason = reason;
     return false;
   }
@@ -56,28 +66,42 @@ export class Runtime {
   async loadChainConfigOnce(): Promise<boolean> {
     // A8: a live knock holds real payments, so it needs a database that survives a restart.
     if (this.config.hspMode === "live" && !this.config.pgliteDir) {
-      return this.notReady("no durable database: live mode needs PGLITE_DIR on a persistent volume");
+      return this.notReady("no_durable_database", "live mode needs PGLITE_DIR on a persistent volume");
     }
+    let cc: ChainConfig;
     try {
-      const cc = await this.hsp.getChainConfig();
-      if (cc.decimals < 2) return this.notReady(`HSP token decimals ${cc.decimals} < 2`);
-      const { payment, terms, relayerKey } = this.config;
-      if (!payment || !terms || !relayerKey) {
-        return this.notReady("PAYMENT_RPC_URL, PAYMENT_CONTRACT, TERMS_CHAIN_ID, TERMS_RPC_URL, TERMS_CONTRACT and RELAYER_PRIVATE_KEY are required");
-      }
-      const pc = new PaymentChain(
+      cc = await this.hsp.getChainConfig();
+    } catch (e) {
+      return this.notReady("hsp_unreachable", `get_chain_config failed: ${(e as Error).message}`);
+    }
+    if (!Number.isInteger(cc.decimals) || cc.decimals < 2) {
+      return this.notReady("token_decimals_unsupported", `HSP token decimals ${cc.decimals} < 2`);
+    }
+    const { payment, terms, relayerKey } = this.config;
+    if (!payment || !terms || !relayerKey) {
+      return this.notReady(
+        "chain_settings_missing",
+        "PAYMENT_RPC_URL, PAYMENT_CONTRACT, TERMS_CHAIN_ID, TERMS_RPC_URL, TERMS_CONTRACT and RELAYER_PRIVATE_KEY are required",
+      );
+    }
+    let pc: PaymentChain;
+    let rpcChainId: number;
+    try {
+      pc = new PaymentChain(
         cc.chainId, payment.rpcUrl, payment.contract, cc.token, cc.decimals, relayerKey, this.config.paymentFromBlock,
       );
-      const rpcChainId = await pc.pub.getChainId();
-      if (rpcChainId !== cc.chainId) return this.notReady(`PAYMENT_RPC_URL is chain ${rpcChainId}, but HSP pays on chain ${cc.chainId}`);
-      this.chainConfig = cc;
-      this.payment = pc;
-      this.terms = new TermsChain(terms.chainId, terms.rpcUrl, terms.contract);
-      this.notReadyReason = null;
-      return true;
+      rpcChainId = await pc.pub.getChainId();
     } catch (e) {
-      return this.notReady(`get_chain_config failed: ${(e as Error).message}`);
+      return this.notReady("payment_rpc_unreachable", (e as Error).message);
     }
+    if (rpcChainId !== cc.chainId) {
+      return this.notReady("payment_chain_mismatch", `PAYMENT_RPC_URL is chain ${rpcChainId}, but HSP pays on chain ${cc.chainId}`);
+    }
+    this.chainConfig = cc;
+    this.payment = pc;
+    this.terms = new TermsChain(terms.chainId, terms.rpcUrl, terms.contract);
+    this.notReadyReason = null;
+    return true;
   }
 
   /** Retries until ready, then stops. */

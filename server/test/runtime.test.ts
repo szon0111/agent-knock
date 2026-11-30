@@ -20,7 +20,7 @@ test("HSP unreachable: not ready, 503 on knock routes, no crash", async () => {
   try {
     expect(h.runtime.isReady()).toBe(false);
     expect(h.runtime.apiConfig()).toMatchObject({ ready: false, hspMode: "standin" });
-    expect(h.runtime.notReadyReason).toContain("get_chain_config");
+    expect(h.runtime.notReadyReason).toBe("hsp_unreachable");
     const r = await h.request(`/i/${owner}/knocks`, json({ message: "hi", payer: owner }));
     expect(r.status).toBe(503);
     expect(await r.json()).toMatchObject({ error: "not_ready" });
@@ -47,7 +47,7 @@ test("a token with fewer than 2 decimals keeps the server not ready", async () =
   const h = await harness({ decimals: 1 });
   try {
     expect(h.runtime.isReady()).toBe(false);
-    expect(h.runtime.notReadyReason).toContain("decimals");
+    expect(h.runtime.notReadyReason).toBe("token_decimals_unsupported");
   } finally {
     await h.stop();
   }
@@ -57,7 +57,7 @@ test("HSP's chain differs from PAYMENT_RPC_URL's chain: not ready", async () => 
   const h = await harness({ standin: { chainId: 999 } });
   try {
     expect(h.runtime.isReady()).toBe(false);
-    expect(h.runtime.notReadyReason).toContain("999");
+    expect(h.runtime.notReadyReason).toBe("payment_chain_mismatch");
   } finally {
     await h.stop();
   }
@@ -67,7 +67,7 @@ test("missing relayer key: not ready, says which setting", async () => {
   const h = await harness({ env: { RELAYER_PRIVATE_KEY: "" } });
   try {
     expect(h.runtime.isReady()).toBe(false);
-    expect(h.runtime.notReadyReason).toContain("RELAYER_PRIVATE_KEY");
+    expect(h.runtime.notReadyReason).toBe("chain_settings_missing");
   } finally {
     await h.stop();
   }
@@ -78,7 +78,7 @@ test("live mode on an in-memory database stays not ready (A8)", async () => {
   try {
     expect(h.runtime.config.pgliteDir).toBeNull();
     expect(h.runtime.isReady()).toBe(false);
-    expect(h.runtime.notReadyReason).toContain("no durable database");
+    expect(h.runtime.notReadyReason).toBe("no_durable_database");
   } finally {
     await h.stop();
   }

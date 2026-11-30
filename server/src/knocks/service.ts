@@ -82,7 +82,7 @@ export class KnockService {
       flowId = order.flowId;
       await this.db.update(knocks).set({ flowId: order.flowId, paymentRequestId: order.paymentRequestId }).where(eq(knocks.id, knockId));
     } catch (e) {
-      await this.fail(knockId, `create_order failed: ${(e as Error).message}`);
+      await this.fail(knockId, "create_order_failed", e);
       throw new ApiError(502, "hsp_error", "HSP did not create the order; start a new knock");
     }
 
@@ -117,7 +117,8 @@ export class KnockService {
     } catch (e) {
       await transition(this.db, id, ["finalized"], "quoted");
       if (isQuoteExpired(e)) throw KnockService.requoteRequired();
-      throw new ApiError(502, "hsp_error", `HSP refused finalize: ${(e as Error).message}`);
+      console.error(`[knock ${id}] finalize_payment failed:`, (e as Error).message);
+      throw new ApiError(502, "hsp_error", "HSP refused finalize; check the signature, or requote");
     }
   }
 
@@ -171,7 +172,7 @@ export class KnockService {
     const row = await this.authed(id, header);
     if (row.state !== "quoted" && row.state !== "finalized") throw KnockService.badState(row.state, "requote");
     if (row.cartExpiry.getTime() <= Date.now()) {
-      await transition(this.db, id, ["quoted", "finalized"], "failed", { statusReason: "cart expired" });
+      await transition(this.db, id, ["quoted", "finalized"], "failed", { statusReason: "cart_expired" });
       throw new ApiError(409, "cart_expired", "the order expired; start a new knock");
     }
     // Clear the old quote first, so nothing can finalize or submit it while HSP prepares a new one.
@@ -190,11 +191,11 @@ export class KnockService {
     try {
       p = await this.rt.hsp.preparePayment({ flowId, payer, protocol: cc.protocol }, { knockId: id });
     } catch (e) {
-      await this.fail(id, `prepare_payment failed: ${(e as Error).message}`);
+      await this.fail(id, "prepare_payment_failed", e);
       throw new ApiError(502, "hsp_error", "HSP did not prepare the payment; start a new knock");
     }
     if (p.tokenTotalRaw < amount) {
-      await this.fail(id, `HSP quoted ${p.tokenTotalRaw}, below the deposit floor ${amount}`);
+      await this.fail(id, "quote_below_floor", new Error(`HSP quoted ${p.tokenTotalRaw}, below the deposit floor ${amount}`));
       throw new ApiError(422, "quote_below_floor", "HSP quoted less than the deposit; this knock is cancelled");
     }
     const row = await transition(this.db, id, from, "quoted", {
@@ -216,7 +217,9 @@ export class KnockService {
   }
 
   /** A3: only a knock that has not yet been finalized can fail here. */
-  protected async fail(id: string, reason: string) {
+  protected async fail(id: string, reason: string, cause?: unknown) {
+    // The reason is a fixed code: the token holder reads it. HSP's own text stays in hsp_events and the log.
+    if (cause) console.error(`[knock ${id}] ${reason}:`, (cause as Error).message);
     await transition(this.db, id, ["created", "quoted"], "failed", { statusReason: reason });
   }
 

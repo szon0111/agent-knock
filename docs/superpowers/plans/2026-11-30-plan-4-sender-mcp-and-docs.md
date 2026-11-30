@@ -1098,3 +1098,26 @@ If `/api/ip` differs, or any out-of-memory line appears after the deploy, redepl
 - [ ] **Step 6: Commit nothing; record in the ledger**
 
 Record the deploy result, the `/api/ip` output, the memory reading and the image in the ledger.
+
+---
+
+## Amendments from the plan review (binding; apply in the named task and step)
+
+Fable reviewed this plan on 2026-11-30 and gave GO, with C1 to C4 as conditions. C5 is cheap hardening and is applied too. Each amendment overrides the plan text that it names, gets its test where stated, and a `Ruling:` line in the ledger.
+
+**Task order:** Run Tasks 1, 4 and 6 first, then Tasks 2 and 3, then Task 5, then Task 7. Tasks 2 and 4 share the bounds constants, so C1 imports them from `knockmd.ts`. If Task 4 has not run yet, create the constants in Task 2 and let Task 4 reuse them.
+
+- **C1. MCP descriptions carry every check from spec 5.1** (Task 2 Steps 1 and 3, `SENDER_RULES`). Add these to rule (1):
+  - the token in the signed data equals the token you pinned;
+  - `tokenTotalRaw` is not more than 10% above the deposit;
+  - refuse an authorization whose `validBefore` is more than `AUTH_PAST_QUOTE_S` seconds after the quote expiry, or more than `AUTH_LIFETIME_S` seconds from now;
+  - never sign a second authorization while an earlier one is still valid or was used.
+
+  The two numbers come from the constants in `knockmd.ts`, so they have one source. In the Step 1 test, also assert that every tool description contains `validBefore` and `pinned`.
+- **C2. `knock.md` states the same two checks** (Task 4 Step 3, "The two rules"). Rule 1 also says that the token must equal the pinned token (the EIP-712 `verifyingContract`), and that the total must be within 10% of the deposit. Add a test. In Task 5 Step 4, add this pass criterion: "it checked the authorization lifetime and the quote cap".
+- **C3. README claims** (Task 6 Step 2).
+  - Replace "never sends a reply that repeats the owner's note" with: "is instructed not to repeat the owner's note, and owners are told to keep secrets out of it."
+  - Add the line "`knock.md` check with a fresh agent: TODO (step 10)".
+  - Add a gate to this task, and repeat it in step 11: `grep -c "TODO (step" README.md` must print `0` before the repository is made public.
+- **C4. The local container gets only what it needs** (Task 7 Step 2). Do not use `--env-file .env`. Pass only `-e DATABASE_URL`, `-e HSP_MODE` and `-e HSP_MERCHANT_NAME`, so that no second server with the relayer key runs jobs against Neon.
+- **C5. `/mcp` accepts POST only** (Task 2 Step 3). Use `app.post("/mcp", …)`, and answer other methods with `405`. Then run the Task 2 and Task 3 tests again, to confirm that the SDK client accepts `405` on `GET`.

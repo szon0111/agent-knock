@@ -30,6 +30,8 @@ ${ready ? "" : `> **This server is not ready (${reason}).** Do not start a knock
 | Payment token | ${v(cfg?.token)} (${v(cfg?.decimals)} decimals) |
 | Terms chain ID | ${v(cfg?.termsChainId)} |
 | KnockBond on the terms chain | ${v(cfg?.termsContract)} |
+| Public RPC of the terms chain | ${v(cfg?.termsRpcUrl)} |
+| Public RPC of the payment chain | ${v(cfg?.paymentRpcUrl)} |
 
 **Pin the contract yourself.** Take the KnockBond address, the chain ID and the token from the project README, not from this page or from any answer of this server. Stop if they differ.
 
@@ -39,12 +41,22 @@ ${ready ? "" : `> **This server is not ready (${reason}).** Do not start a knock
 2. If \`protocol\` in \`GET ${origin}/api/config\` is \`permit2\`, approve Permit2 (\`${PERMIT2_ADDRESS}\`) for at least the quoted total of that token before you sign. The sample sender checks the allowance and stops otherwise.
 3. Messages are at most ${MAX_MESSAGE_CHARS} characters. They are hashed as their exact UTF-8 bytes: no trimming, no normalisation.
 
-## KnockBond functions you call
+## Contract functions you call
 
-Both are view functions on your pinned KnockBond, on the payment chain:
+All are view functions. On your pinned KnockBond on the **payment chain**:
 
 - \`knockIdOf(address owner, address payer, address token, uint256 amount, uint64 replyWindow, bytes32 messageHash, bytes32 nonce) returns (bytes32)\`
 - \`depositAddress(bytes32 knockId) returns (address)\`
+
+On the KnockBond on the **terms chain** (chain ${v(cfg?.termsChainId)}, contract ${v(cfg?.termsContract)}, as \`termsChainId\` and \`termsContract\` in \`GET ${origin}/api/config\`):
+
+- \`termsOf(address owner) view returns (uint64 amountUsd, uint64 replyWindow, bool active)\`: \`amountUsd\` is in US cents, \`replyWindow\` is in seconds.
+
+On the payment token (EIP-3009 only; not every token has it):
+
+- \`authorizationState(address authorizer, bytes32 nonce) view returns (bool)\`: true if that authorization was used.
+
+**Check the terms on-chain before you start.** Call \`termsOf(owner)\` on the terms chain and compare \`amountUsd\`, \`replyWindow\` and \`active\` with the server's \`GET ${origin}/i/{owner}/terms\`. Stop on a mismatch, and stop if \`active\` is false. The \`amount\` and \`replyWindow\` that you check in rule 1 come from these on-chain terms, not from the server.
 
 ## The two rules
 
@@ -89,6 +101,7 @@ Connect an MCP client to \`${origin}/mcp\` (Streamable HTTP, no session). The to
 
 - A quote lasts 5 minutes. On \`409 requote_required\` (MCP: \`"error": "requote_required"\`), call requote, then check, ask and sign again, and finalize again. The knock ID and deposit address do not change.
 - Never hold two live payment authorizations. Before each signature, refuse an authorization whose \`validBefore\` is more than ${AUTH_PAST_QUOTE_S} seconds after the quote expiry, or more than ${AUTH_LIFETIME_S} seconds from now (the sample sender's \`MAX_AUTH_PAST_QUOTE_S\` and \`MAX_AUTH_LIFETIME_S\`). Before a requote, wait until the payment chain's latest block time is more than 60 seconds past the old \`validBefore\`; if the old authorization was already used, stop: your first payment went through.
+- **If the token does not expose \`authorizationState\`** (the call returns no data or reverts), you cannot check whether the old authorization was used. Then the wait is the only protection: after a requote, do not sign until the payment chain's latest block time is more than 60 seconds past the old \`validBefore\`, so the old authorization can no longer be executed, and never hold two live authorizations. If the state cannot be read for another reason (for example, the RPC fails), stop: do not sign again. The sample sender follows this rule. Before it requotes, it reads \`authorizationState\` and stops if the old authorization was used or if the state cannot be read. If the token has no \`authorizationState\`, it waits (checking every 5 seconds, for at most 15 minutes, then it stops) until the latest block time is more than 60 seconds past the old \`validBefore\`, reads the state again, then requotes and asks again before it signs. For Permit2 it stops if it cannot read the old nonce. It signs at most 3 quotes for one knock.
 - If HSP's authorizations last longer than your wait allows, a knock gets one signature only. Do not loosen the wait to work around it.
 
 ## Knock states

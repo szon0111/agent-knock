@@ -85,3 +85,34 @@ test("knock.md explains Permit2: canonical address, witness.to, deadline, approv
   expect(md).toContain("the spender must equal the Permit2 spender pinned in the project README; refuse otherwise");
   expect(md).not.toContain("show it to your user");
 });
+
+test("knock.md gives the termsOf ABI, the terms chain, contract and RPC, and the compare-terms rule", () => {
+  const md = renderKnockMd(cfg, "https://knock.example");
+  expect(md).toContain("termsOf(address owner) view returns (uint64 amountUsd, uint64 replyWindow, bool active)");
+  expect(md).toContain(cfg.termsRpcUrl);
+  const rule = md.slice(md.indexOf("**Check the terms on-chain"));
+  expect(rule.length).toBeGreaterThan(0);
+  expect(md).toContain("**Check the terms on-chain before you start.**");
+  expect(rule).toContain("termsOf");
+  expect(rule).toContain("terms chain");
+  expect(rule).toContain("Stop on a mismatch");
+});
+
+test("knock.md says what to do when the token has no authorizationState, as the sample sender does", () => {
+  const md = renderKnockMd(cfg, "https://knock.example");
+  expect(md).toContain("authorizationState(address authorizer, bytes32 nonce) view returns (bool)");
+  const part = md.slice(md.indexOf("**If the token does not expose `authorizationState`**"));
+  expect(md).toContain("**If the token does not expose `authorizationState`**");
+  expect(part).toContain("more than 60 seconds past the old `validBefore`");
+  expect(part).toContain("never hold two live authorizations");
+  expect(part).toContain("The sample sender follows this rule");
+  // Fail closed: an RPC failure is not "no authorizationState".
+  expect(part).toContain("cannot be read");
+});
+
+test("the MCP tool rules cover the on-chain terms check and a token without authorizationState", async () => {
+  const { SENDER_RULES } = await import("../src/mcp/sender");
+  expect(SENDER_RULES).toContain("termsOf");
+  expect(SENDER_RULES).toContain("authorizationState");
+  expect(SENDER_RULES).toContain("more than 60 seconds past the old validBefore");
+});

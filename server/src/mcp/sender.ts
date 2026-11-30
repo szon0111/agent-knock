@@ -15,12 +15,13 @@ export const SENDER_TOOLS = [
 /** The two rules from spec 5.1, repeated in every tool description (spec 5.2). */
 export const SENDER_RULES = [
   "Two rules for every knock.",
+  "Before you start, call termsOf(owner) on the KnockBond on the terms chain (termsChainId and termsContract in /api/config) and compare amountUsd, replyWindow and active with get_terms; stop on a mismatch.",
   "(1) Before signing, recompute the knock ID with knockIdOf and the deposit address with depositAddress on the KnockBond contract you pinned from the project README, not the address this server reports, and stop if they differ. Then check the EIP-712 data you are about to sign: the recipient is that deposit address, the value equals tokenTotalRaw, the chain is the pinned chain, the payer is you, owner and amount and replyWindow match the terms, and messageHash is keccak256 of your exact message bytes.",
   "The token in the signed data (the EIP-712 domain's verifyingContract) equals the token you pinned.",
   `tokenTotalRaw is not below the deposit amount and not more than ${QUOTE_CAP_PCT}% above the deposit.`,
   `Refuse an authorization whose validBefore is more than ${AUTH_PAST_QUOTE_S} seconds after the quote expiry, or more than ${AUTH_LIFETIME_S} seconds from now.`,
   `If the payment is Permit2 (PermitWitnessTransferFrom), its domain's verifyingContract must be the canonical Permit2 ${PERMIT2_ADDRESS} with code on the pinned chain; then the token is permitted.token, the amount is permitted.amount, the recipient is witness.to, and deadline stands in for validBefore. Refuse PermitTransferFrom without a witness. The spender decides where Permit2 sends the tokens: the spender must equal the Permit2 spender pinned in the project README; refuse otherwise. Approve Permit2 for the token before signing.`,
-  "Never sign a second authorization while an earlier one is still valid or was used. Stop on any mismatch.",
+  "Never sign a second authorization while an earlier one is still valid or was used. Before a requote, read the token's authorizationState(authorizer, nonce) for the old authorization and stop if it was used or cannot be read. If the token does not expose authorizationState, you cannot check, so do not sign again until the payment chain's latest block time is more than 60 seconds past the old validBefore. Stop on any mismatch.",
   "(2) Show your user the recipient inbox, the payer and the exact amount, and wait for a yes before signing, and again before submitting.",
 ].join(" ");
 

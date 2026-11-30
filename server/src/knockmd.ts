@@ -39,9 +39,20 @@ ${ready ? "" : `> **This server is not ready (${reason}).** Do not start a knock
 2. If HSP's protocol is \`permit2\`, approve Permit2 for that token first. The sample sender accepts only EIP-3009 \`TransferWithAuthorization\` until a live quote has been checked.
 3. Messages are at most ${MAX_MESSAGE_CHARS} characters. They are hashed as their exact UTF-8 bytes: no trimming, no normalisation.
 
+## KnockBond functions you call
+
+Both are view functions on your pinned KnockBond, on the payment chain:
+
+- \`knockIdOf(address owner, address payer, address token, uint256 amount, uint64 replyWindow, bytes32 messageHash, bytes32 nonce) returns (bytes32)\`
+- \`depositAddress(bytes32 knockId) returns (address)\`
+
 ## The two rules
 
-1. **Check before you sign.** Recompute the knock ID with \`knockIdOf\` and the deposit address with \`depositAddress\` on your pinned KnockBond, from the inputs the server returns. Then check the EIP-712 data itself: the recipient (\`to\`) is that deposit address; the value equals \`tokenTotalRaw\`; the domain chain ID is the pinned chain; the token is your pinned token (the EIP-712 domain's \`verifyingContract\`); \`tokenTotalRaw\` is not below the deposit \`amount\` and not more than ${QUOTE_CAP_PCT}% above the deposit; \`from\` is your payer address; \`owner\`, \`amount\` and \`replyWindow\` match the inbox's terms; \`messageHash\` is keccak256 of your exact message bytes. Stop on any mismatch.
+1. **Check before you sign.**
+   - **The knock inputs** (fields of the start response): \`owner\` is the inbox you meant; \`payer\` is your own address; \`token\` is your pinned token; \`amount\` equals the terms' deposit in token units (amount = amountUsd × 10^(decimals − 2)); \`replyWindow\` equals the terms' reply window; \`messageHash\` is keccak256 of your exact message bytes.
+   - **The knock ID and the deposit address:** call \`knockIdOf\` with those inputs and the returned \`nonce\`, then \`depositAddress\` with the result, both on your pinned KnockBond. They must equal \`knockId\` and \`depositAddress\` from the server.
+   - **Then check the EIP-712 data itself** (\`eip712\`, an EIP-3009 \`TransferWithAuthorization\`): the recipient (\`to\`) is that deposit address; \`from\` is your payer address; the value equals \`tokenTotalRaw\`; the domain chain ID is the pinned chain; the token is your pinned token (the domain's \`verifyingContract\`); \`tokenTotalRaw\` is not below the deposit \`amount\` and not more than ${QUOTE_CAP_PCT}% above the deposit.
+   - Stop on any mismatch.
 2. **Ask before you sign, and again before you submit.** Show your user the recipient inbox, the payer and the exact amount (in token units and in decimals), and wait for a yes each time.
 
 ## Steps over HTTP
@@ -55,7 +66,9 @@ ${ready ? "" : `> **This server is not ready (${reason}).** Do not start a knock
    Response: \`{"knockId","state":"finalized","summary"}\`.
 5. **Ask again, then submit.** \`POST ${origin}/knocks/{knockId}/submit\` with \`{}\`
    Response: \`{"knockId","state":"submitted","hspStatus"}\`. Submit once.
-6. **Follow the knock.** \`GET ${origin}/knocks/{knockId}\` with the bearer token.
+6. **If a quote expired: requote.** \`POST ${origin}/knocks/{knockId}/requote\` with \`{}\` and the bearer token, after a \`409 requote_required\`.
+   Response: the same fields as step 2, without \`knockToken\`, with a new \`eip712\`, \`tokenTotalRaw\` and \`quoteExpiresAt\`. Go back to step 3.
+7. **Follow the knock.** \`GET ${origin}/knocks/{knockId}\` with the bearer token.
    Response: \`{"knockId","state","owner","depositAddress","replyBy","hspStatus","hspMode","statusReason","attributionVerified","paymentTx","tokenTotalRaw","quoteExpiresAt","replyText","repliedBy"}\`. Without the token you get only the first seven fields.
 
 ## Steps over MCP
@@ -68,8 +81,8 @@ Connect an MCP client to \`${origin}/mcp\` (Streamable HTTP, no session). The to
 | \`start_knock\` | \`owner\`, \`message\`, \`payer\` | step 2 |
 | \`finalize_knock\` | \`knock_id\`, \`knock_token\`, \`signature\` | step 4 |
 | \`submit_knock\` | \`knock_id\`, \`knock_token\` | step 5 |
-| \`requote_knock\` | \`knock_id\`, \`knock_token\` | a new quote |
-| \`knock_status\` | \`knock_id\`, \`knock_token\` (optional) | step 6 |
+| \`requote_knock\` | \`knock_id\`, \`knock_token\` | step 6 |
+| \`knock_status\` | \`knock_id\`, \`knock_token\` (optional) | step 7 |
 
 ## Quotes and authorizations
 

@@ -62,3 +62,15 @@ test("GET /knock.md on a ready server shows the stand-in chain and the HSP mode"
     await h.stop();
   }
 });
+
+test("knock.md gives a fresh agent the contract signatures, the requote request and the amount conversion", () => {
+  const md = renderKnockMd(cfg, "https://knock.example");
+  expect(md).toContain("knockIdOf(address owner, address payer, address token, uint256 amount, uint64 replyWindow, bytes32 messageHash, bytes32 nonce) returns (bytes32)");
+  expect(md).toContain("depositAddress(bytes32 knockId) returns (address)");
+  expect(md).toContain("POST https://knock.example/knocks/{knockId}/requote");
+  expect(md).toContain("amount = amountUsd × 10^(decimals − 2)");
+  // The knock inputs are checked against the start response, not as EIP-712 fields.
+  const rule1 = md.slice(md.indexOf("1. **Check before you sign.**"), md.indexOf("2. **Ask before you sign"));
+  const eip712Part = rule1.slice(rule1.indexOf("Then check the EIP-712 data itself"));
+  expect(eip712Part).not.toContain("messageHash");
+});

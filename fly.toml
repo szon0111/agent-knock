@@ -7,6 +7,8 @@ primary_region = "nrt"
   # Deploy block of KnockBond 0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b on HSK testnet 133
   # (shared/deployments.json). Change it with PAYMENT_CONTRACT if HSP pays on another chain.
   PAYMENT_FROM_BLOCK = "36421769"
+  PUBLIC_ORIGIN = "https://agent-knock.fly.dev"
+  PUBLIC_TERMS_RPC_URL = "https://testnet.hsk.xyz"
 
 [http_service]
   internal_port = 3000

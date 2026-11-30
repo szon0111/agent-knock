@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt } from "drizzle-orm";
 import type { Address, Hex } from "viem";
 import { KnockChainState } from "../chain";
-import { knocks, type Knock } from "../db/schema";
+import { authNonces, knocks, sessions, type Knock } from "../db/schema";
 import { transition } from "../db/transition";
 import { resolveReply } from "../knocks/replies";
 import { HSP_STATUSES } from "../hsp/types";
@@ -21,6 +21,7 @@ export interface JobHooks {
 export class Jobs {
   private polling = false;
   private sweeping = false;
+  private reconciling = false;
   private timers: ReturnType<typeof setInterval>[] = [];
 
   constructor(private rt: Runtime, private hooks: JobHooks = {}) {}
@@ -34,6 +35,7 @@ export class Jobs {
     this.timers.push(
       setInterval(() => void this.pollOnce(), this.rt.config.pollMs),
       setInterval(() => void this.sweepOnce(), this.rt.config.sweepMs),
+      setInterval(() => void this.reconcileOnce(), this.rt.config.reconcileMs),
     );
   }
 
@@ -163,6 +165,9 @@ export class Jobs {
           console.error(`[sweeper] ${r.id}: ${errText(e)}`);
         }
       }
+      changed += await this.failAbandoned();
+      await this.retryAgents();
+      await this.pruneAuth();
       return changed;
     } finally {
       this.sweeping = false;
@@ -181,5 +186,91 @@ export class Jobs {
       return false;
     }
     return false;
+  }
+
+  /** B7: sign-in nonces older than an hour and sessions that expired over a day ago. */
+  async pruneAuth(): Promise<void> {
+    try {
+      await this.db.delete(authNonces).where(lt(authNonces.createdAt, new Date(Date.now() - 3_600_000)));
+      await this.db.delete(sessions).where(lt(sessions.expiresAt, new Date(Date.now() - 86_400_000)));
+    } catch (e) {
+      console.error(`[sweeper] prune auth: ${errText(e)}`);
+    }
+  }
+
+  /** created, quoted and finalized knocks past cart_expiry: nothing was submitted, so nothing can arrive. */
+  async failAbandoned(): Promise<number> {
+    const rows = await this.db.update(knocks).set({ state: "failed", statusReason: "cart_expired" })
+      .where(and(inArray(knocks.state, ["created", "quoted", "finalized"]), lt(knocks.cartExpiry, new Date())))
+      .returning({ id: knocks.id });
+    return rows.length;
+  }
+
+  /** Held knocks whose agent never stored a result, delivered over 2 minutes ago. */
+  async retryAgents(): Promise<number> {
+    if (!this.hooks.onDelivered) return 0;
+    const rows = await this.db.select({ id: knocks.id }).from(knocks)
+      .where(and(eq(knocks.state, "held"), isNull(knocks.agentSummary), lt(knocks.deliveredAt, new Date(Date.now() - 120_000))));
+    for (const r of rows) {
+      await this.hooks.onDelivered(r.id).catch((e) => console.error(`[agent retry] ${r.id}: ${errText(e)}`));
+    }
+    return rows.length;
+  }
+
+  /**
+   * Money at a deposit address outside the normal flow (gaps spec 3.11), for the
+   * server's own knocks from the last 7 days:
+   * - knock never opened (failed or refunded_short): a short amount goes back with
+   *   refundShort. A full amount is opened and delivered only if HSP reported the
+   *   knock's flow as paid (B1); tokens sent straight to the address are never
+   *   delivered, and the payer can call open and then expire directly.
+   * - knock opened: late money goes back to the payer with rescue.
+   */
+  async reconcileOnce(): Promise<number> {
+    if (this.reconciling || !this.rt.isReady()) return 0;
+    this.reconciling = true;
+    let n = 0;
+    try {
+      const p = this.rt.payment!;
+      const rows = await this.db.select().from(knocks).where(and(
+        inArray(knocks.state, ["failed", "refunded_short", "held", "replied", "junked", "expired"]),
+        gt(knocks.createdAt, new Date(Date.now() - 7 * 86_400_000)),
+      ));
+      for (const r of rows) {
+        try {
+          const bal = await p.balanceOf(r.depositAddress as Address);
+          if (bal === 0n) continue;
+          const k = await p.readKnock(r.id as Hex);
+          if (k.state === KnockChainState.None) {
+            if (r.state !== "failed" && r.state !== "refunded_short") continue;
+            if (bal < BigInt(r.amount)) {
+              await p.send("refundShort", this.params(r));
+            } else {
+              if (!(await this.paidByHsp(r))) {
+                console.error(`[reconcile] ${r.id}: full deposit but HSP reports no payment; not delivered`);
+                continue;
+              }
+              const moved = await transition(this.db, r.id, ["failed", "refunded_short"], "submitted", { statusReason: null });
+              if (moved) await this.deliver(moved);
+            }
+          } else {
+            await p.send("rescue", [r.id, r.token]);
+          }
+          n++;
+        } catch (e) {
+          console.error(`[reconcile] ${r.id}: ${errText(e)}`);
+        }
+      }
+      return n;
+    } finally {
+      this.reconciling = false;
+    }
+  }
+
+  /** B1: only a flow that HSP reports as payment-safe or payment-finalized counts as paid. */
+  private async paidByHsp(r: Knock): Promise<boolean> {
+    if (!r.flowId) return false;
+    const q = await this.rt.hsp.queryPayment({ flowId: r.flowId }, { knockId: r.id });
+    return q.status === "payment-safe" || q.status === "payment-finalized";
   }
 }

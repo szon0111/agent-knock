@@ -2382,3 +2382,27 @@ If `/api/ip` differs or the machine is OOM-killed, stop and report; do nothing e
 git add fly.toml
 git commit -m "chore(fly): PUBLIC_ORIGIN; deploy with Neon and owner secrets"
 ```
+
+---
+
+## Amendments from the plan review (binding; apply in the named task and step)
+
+Fable reviewed this plan on 2026-11-30 and agreed with all ten author rulings, on condition that B1, B2 and B5 are applied (B3 and B4 are in Plan 3W). B6 to B8 are cheap hardening and are applied too. Each amendment overrides the plan text that it names, gets its own test where stated, and a `Ruling:` line in the ledger.
+
+- **B1. Reconcile never delivers a knock that HSP did not report as paid** (Task 7 Step 3, `reconcileOnce`). Before reviving a `failed` or `refunded_short` knock, require a `flowId` and a `query_payment` status of `payment-safe` or `payment-finalized`. Otherwise log and skip; the payer can still call `open` and `expire` directly. In Step 1, replace the test "a failed knock whose full deposit arrives later is opened and delivered" with two tests:
+  1. A knock submitted through the stand-in and then set to `failed` is revived to `held`.
+  2. A never-submitted `failed` knock with tokens minted directly to its deposit address stays `failed`, and the relayer sends no transaction.
+  The rule is in gaps spec section 3.11.
+- **B2. PGlite cannot start in production** (Task 1 Steps 1, 2, 7 and 8).
+  - **Step 7:** Import PGlite and its drizzle driver with `await import(...)` inside the PGlite branch of `createDb`, not at the top of `db/index.ts`.
+  - **Step 1:** `@electric-sql/pglite` goes in `devDependencies`. Stand-in mode without `DATABASE_URL` then fails at startup and runs without knock routes.
+  - **Step 8:** In live mode, `startupBlocker` and the readiness check require `DATABASE_URL`. `PGLITE_DIR` does not count.
+  - **Step 2:** Change the test that expects live mode with `PGLITE_DIR` to be unblocked; it must now be blocked.
+- **B5. Agent reliability** (Task 6 Steps 3 and 4).
+  - Strip `\u0000` from `summary` and `draft` before storing them. Postgres rejects that character, and the 2-minute retry would otherwise make a billed model call on every sweep.
+  - Set `maxRetries: 2`, not 0. `withTimeout` still bounds the total time at 60 seconds.
+  - Add a test that a model output containing `\u0000` is stored without it.
+- **B6. SDK call shape** (Task 6 Step 3). If `tsc` in Step 6 rejects `client.beta.messages.parse` or `betaZodOutputFormat` for `@anthropic-ai/sdk` 1.14.0, use the documented `client.messages.parse` with `zodOutputFormat` from `@anthropic-ai/sdk/helpers/zod`, and drop `betas` and `fallbacks`. Record which one compiled.
+- **B7. Prune the auth tables** (Task 3 and `sweepOnce` in Task 7). The sweeper deletes `auth_nonces` rows older than one hour and `sessions` that expired more than a day ago. Add a test.
+- **B8. Retry the database at startup** (Task 1, `index.ts`). If `Runtime.create` throws, for example because Neon is unreachable, retry it every 10 seconds in the background while `/api/ip` stays up. Add a test with an injected failing factory.
+- **Migration rule.** After Task 1 Step 11 applies `0000_init` to Neon, every later schema change is a new `0001` (or later) migration, never a regenerated `0000`.

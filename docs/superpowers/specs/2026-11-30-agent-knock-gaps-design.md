@@ -167,6 +167,12 @@ Calls `expire` on each `held` knock whose `replyBy` is earlier than the **latest
 - **Changed 2026-11-30 (security review).** The IP limit counts every knock from that IP. The inbox limit counts only knocks created in the last hour whose state is `submitted`, `held`, `replied`, `junked`, `expired` or `refunded_short`, because an unpaid knock costs nothing and could otherwise lock an inbox. The inbox limit is checked when a knock is created and again in `submit`, before `submit_payment`; at the cap, `submit` returns `429 inbox_rate_limited` and the knock stays `finalized`. Two submits at the same moment can both pass, so the cap can be exceeded by the number of concurrent submits; each one costs a real deposit.
 - **Confirmed by Fable 2026-11-30, with two accepted limits (no code now).** (1) `submitted` is not proof of payment: a sender with a valid signature and no funds reaches `submitted` at no cost, so a few IPs can hold an inbox at the cap until HSP reports `payment-failed` or the "never submitted" timeout fires. (2) The window is on `created_at`, so a batch created 59 minutes ago and submitted now, plus a fresh batch, can reach about twice the cap in one burst; each costs a deposit. The later fix is a `submitted_at` column and a window on it.
 
+### 3.11 Reconciliation of deposit addresses (added 2026-11-30)
+
+A background pass (every `RECONCILE_MS`, default 5 minutes) checks the server's own knocks from the last 7 days for tokens at their deposit addresses outside the normal flow.
+- It never delivers a knock that HSP did not report as paid. A `failed` or `refunded_short` knock is revived and opened only if it has a `flowId` and `query_payment` returns `payment-safe` or `payment-finalized`.
+- Tokens sent straight to a deposit address without an HSP payment are not delivered. If the amount is short, `refundShort` returns them. A late top-up on an opened knock goes back through `rescue`. A full direct deposit on an unpaid knock stays, and the payer can call `open` and then `expire` directly.
+
 ## 4. Owners, the web app and the receiving agent
 
 ### 4.1 Sign-in

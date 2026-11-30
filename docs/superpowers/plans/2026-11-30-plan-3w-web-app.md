@@ -2547,3 +2547,12 @@ If `/api/ip` differs, or the machine is `stopped`, run `fly logs -a agent-knock 
   - SPEC "one-page site with the pitch line, video and link to knock.md" (Task 4).
 - **Type consistency:** The names that one task produces and a later task consumes match: `createApi`/`Api`/`ApiError`, `Wallet`, `signSetTerms`/`signSetDelegate`/`signReply`/`signJunk`, `signIn`, `chainsFromConfig`, `makeReader`/`RecordReader`, `useApp`/`AppDeps`, `renderWith`/`CFG`.
 - **Test counts:** Task 1: 8. Task 2: 15. Task 3: 12 (6 chains and record, 4 format, 2 banner). Task 4: 5. Task 5: 8. That is 48 in the web suite. Server: plus 4.
+
+---
+
+## Amendments from the plan review (binding; apply in the named task and step)
+
+Fable reviewed this plan on 2026-11-30. These two fixes are conditions of its agreement.
+
+- **B3. `delegateAddress` can be null** (Task 1 Step 2 and Task 5 Step 3). Plan 3 returns `null` when `DELEGATE_MASTER_SECRET` is unset. Type the field as `Address | null` in `InboxResponse`. When it is null, disable `DelegateSwitch` and show the line "Delegate not configured on this server". Add a test.
+- **B4. SIWE does not use the wallet's current chain** (Task 2 Step 6, `signIn`). Replace `wallet.chainId() ?? 1` with `cfg.termsChainId ?? cfg.paymentChainId`, with the config passed in. Otherwise sign-in fails with `siwe_chain` whenever the wallet is on another network. Update the test at plan line 729 to match.

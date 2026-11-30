@@ -5,6 +5,7 @@ import { foundry } from "viem/chains";
 import { depositAddress, knockBondAbi, knockIdOf, messageHash } from "@agent-knock/shared";
 import { ANVIL_KEYS, MINT_ABI, deployFixture, startAnvil, type Anvil, type Fixture } from "@agent-knock/shared/testing";
 import { KnockChainState, PaymentChain, TermsChain } from "../src/chain";
+import { harness } from "./harness";
 
 setDefaultTimeout(30_000);
 
@@ -67,4 +68,20 @@ test("repliedLog reads from PAYMENT_FROM_BLOCK, not from block 0 (A6)", async ()
   expect((await pc.repliedLog(id))?.replyHash).toBe(rh);
   const late = new PaymentChain(31337, anvil.rpcUrl, fx.bond, fx.token, 6, ANVIL_KEYS.relayer, replyBlock + 1n);
   expect(await late.repliedLog(id)).toBeNull();
+});
+
+test("shared relayer queue and the new reads", async () => {
+  const h = await harness();
+  try {
+    const p = h.runtime.payment!;
+    const t = h.runtime.terms!;
+    // Same chain ID for terms and payment in the harness: one queue, so nonces cannot collide.
+    expect(t.queue).toBe(p.queue);
+    expect(await p.nonces(h.owner.address)).toBe(0n);
+    expect(await t.nonces(h.owner.address)).toBe(0n);
+    expect(await p.delegateOf(h.owner.address)).toBe("0x0000000000000000000000000000000000000000");
+    expect(await p.recordOf(h.owner.address, h.payer.address)).toEqual({ replied: 0n, junked: 0n, expired: 0n });
+  } finally {
+    await h.stop();
+  }
 });

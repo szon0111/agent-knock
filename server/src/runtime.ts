@@ -1,5 +1,5 @@
 import { createPublicClient, http, type Address } from "viem";
-import { PaymentChain, TermsChain } from "./chain";
+import { makeQueue, PaymentChain, TermsChain, type TxQueue } from "./chain";
 import { ConfigError, type Config, type HspMode } from "./config";
 import { createDb, type Db } from "./db";
 import { ApiError } from "./errors";
@@ -35,6 +35,7 @@ export class Runtime {
   terms: TermsChain | null = null;
   notReadyReason: NotReadyReason | null = "starting";
   private loop: ReturnType<typeof setInterval> | null = null;
+  private termsQueue: TxQueue | null = null;
   readonly jobs: Jobs;
 
   private constructor(
@@ -98,6 +99,7 @@ export class Runtime {
       pc = new PaymentChain(
         cc.chainId, payment.rpcUrl, payment.contract, cc.token, cc.decimals, relayerKey, this.config.paymentFromBlock,
       );
+      this.termsQueue = terms.chainId === cc.chainId ? pc.queue : makeQueue(terms.chainId, terms.rpcUrl, relayerKey);
       rpcChainId = await pc.pub.getChainId();
     } catch (e) {
       return this.notReady("payment_rpc_unreachable", (e as Error).message);
@@ -107,7 +109,7 @@ export class Runtime {
     }
     this.chainConfig = cc;
     this.payment = pc;
-    this.terms = new TermsChain(terms.chainId, terms.rpcUrl, terms.contract);
+    this.terms = new TermsChain(terms.chainId, terms.rpcUrl, terms.contract, this.termsQueue);
     this.notReadyReason = null;
     return true;
   }

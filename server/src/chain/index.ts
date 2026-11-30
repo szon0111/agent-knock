@@ -1,5 +1,5 @@
 import {
-  createPublicClient, createWalletClient, defineChain, erc20Abi, http, parseEventLogs,
+  createPublicClient, createWalletClient, defineChain, erc20Abi, getAddress, http, parseEventLogs,
   type Abi, type Account, type Address, type Hex, type PublicClient, type TransactionReceipt, type WalletClient,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -42,6 +42,14 @@ export class TxQueue {
   }
 }
 
+/** A relayer queue for one chain. Share it between objects on the same chain ID. */
+export function makeQueue(chainId: number, rpcUrl: string, key: Hex): TxQueue {
+  const chain = chainFor(chainId, rpcUrl);
+  const account = privateKeyToAccount(key);
+  const pub = createPublicClient({ chain, transport: http(rpcUrl) }) as PublicClient;
+  return new TxQueue(pub, createWalletClient({ chain, account, transport: http(rpcUrl) }), account);
+}
+
 export const KnockChainState = { None: 0, Held: 1, Refunded: 2, Forfeited: 3 } as const;
 
 export interface OnChainKnock {
@@ -63,12 +71,11 @@ export class PaymentChain {
     readonly token: Address, readonly decimals: number, relayerKey: Hex,
     /** First block for event-log reads: the contract's deploy block (PAYMENT_FROM_BLOCK, A6). */
     readonly fromBlock: bigint = 0n,
+    queue?: TxQueue,
   ) {
     const chain = chainFor(chainId, rpcUrl);
     this.pub = createPublicClient({ chain, transport: http(rpcUrl) }) as PublicClient;
-    const account = privateKeyToAccount(relayerKey);
-    const wallet = createWalletClient({ chain, account, transport: http(rpcUrl) });
-    this.queue = new TxQueue(this.pub, wallet, account);
+    this.queue = queue ?? makeQueue(chainId, rpcUrl, relayerKey);
   }
 
   async vaultCodeHash(): Promise<Hex> {
@@ -89,6 +96,29 @@ export class PaymentChain {
 
   async blockTime(): Promise<bigint> {
     return (await this.pub.getBlock()).timestamp;
+  }
+
+  nonces(owner: Address): Promise<bigint> {
+    return this.pub.readContract({ address: this.contract, abi: knockBondAbi, functionName: "nonces", args: [owner] });
+  }
+
+  async delegateOf(owner: Address): Promise<Address> {
+    return getAddress(await this.pub.readContract({ address: this.contract, abi: knockBondAbi, functionName: "delegateOf", args: [owner] }));
+  }
+
+  /** Per-inbox counters (contract keys them by owner and payer). */
+  async recordOf(owner: Address, payer: Address): Promise<{ replied: bigint; junked: bigint; expired: bigint }> {
+    const [replied, junked, expired] = await this.pub.readContract({
+      address: this.contract, abi: knockBondAbi, functionName: "recordOf", args: [owner, payer],
+    });
+    return { replied: BigInt(replied), junked: BigInt(junked), expired: BigInt(expired) };
+  }
+
+  /** The Replied event in a receipt, if any. */
+  repliedFrom(receipt: TransactionReceipt): { knockId: Hex; replyHash: Hex; by: Address } | null {
+    const logs = parseEventLogs({ abi: knockBondAbi, logs: receipt.logs, eventName: "Replied" });
+    const a = logs[0]?.args;
+    return a ? { knockId: a.knockId, replyHash: a.replyHash, by: getAddress(a.by) } : null;
   }
 
   send(functionName: string, args: readonly unknown[]): Promise<TransactionReceipt> {
@@ -120,7 +150,7 @@ export class PaymentChain {
 export class TermsChain {
   readonly pub: PublicClient;
 
-  constructor(readonly chainId: number, rpcUrl: string, readonly contract: Address) {
+  constructor(readonly chainId: number, rpcUrl: string, readonly contract: Address, readonly queue: TxQueue | null = null) {
     this.pub = createPublicClient({ chain: chainFor(chainId, rpcUrl), transport: http(rpcUrl) }) as PublicClient;
   }
 
@@ -129,5 +159,14 @@ export class TermsChain {
       address: this.contract, abi: knockBondAbi, functionName: "termsOf", args: [owner],
     });
     return { amountUsd: BigInt(amountUsd), replyWindow: BigInt(replyWindow), active };
+  }
+
+  nonces(owner: Address): Promise<bigint> {
+    return this.pub.readContract({ address: this.contract, abi: knockBondAbi, functionName: "nonces", args: [owner] });
+  }
+
+  send(functionName: string, args: readonly unknown[]): Promise<TransactionReceipt> {
+    if (!this.queue) throw new Error("no relayer for the terms chain");
+    return this.queue.send({ address: this.contract, abi: knockBondAbi as unknown as Abi, functionName, args });
   }
 }

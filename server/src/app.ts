@@ -5,7 +5,7 @@ import { outboundIp, type Fetcher } from "./ip";
 import { mountKnockRoutes } from "./routes/knocks";
 import { mountOwnerRoutes } from "./routes/owners";
 import type { Runtime } from "./runtime";
-import { redact } from "./redact";
+import { errDetail } from "./redact";
 
 export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime; startupReason?: string } = {}): Hono {
   const app = new Hono();
@@ -13,7 +13,7 @@ export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime; startupR
 
   app.onError((e, c) => {
     if (e instanceof ApiError) return c.json({ error: e.code, message: e.message, ...e.extra }, e.status as 400);
-    console.error("[api]", redact(e instanceof Error ? (e.stack ?? e.message) : e));
+    console.error("[api]", errDetail(e));
     return c.json({ error: "internal", message: "internal error" }, 500);
   });
 

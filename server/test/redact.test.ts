@@ -45,3 +45,25 @@ test("runtime and knock-service error logs carry no URL path (an RPC key)", asyn
   expect(log).not.toContain("key123");
   expect(log).not.toContain("u:p");
 });
+
+// Final review (Minor 4, re-graded Important): a failed query's params (session IDs, notes, reply text) never reach the log.
+test("errText and the API error log drop a failed query's params", async () => {
+  const { DrizzleQueryError } = await import("drizzle-orm/errors");
+  const { errText } = await import("../src/redact");
+  const { createApp } = await import("../src/app");
+  const e = new DrizzleQueryError('insert into "sessions" values ($1, $2)', ["SECRET-SESSION-ID", "private note"], new Error("duplicate key value"));
+  const t = errText(e);
+  expect(t).toContain("duplicate key value");
+  expect(t).not.toContain("SECRET-SESSION-ID");
+  expect(t).not.toContain("private note");
+
+  const lines: string[] = [];
+  spies = [spyOn(console, "error").mockImplementation((...a: unknown[]) => { lines.push(a.map(String).join(" ")); })];
+  const app = createApp();
+  app.get("/boom", () => { throw e; });
+  expect((await app.request("/boom")).status).toBe(500);
+  const log = lines.join("\n");
+  expect(log).toContain("duplicate key value");
+  expect(log).not.toContain("SECRET-SESSION-ID");
+  expect(log).not.toContain("private note");
+});

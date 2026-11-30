@@ -31,7 +31,7 @@ export interface KnockStatus {
   repliedBy?: string | null;
 }
 
-/** How the sender talks to a knock server. HTTP now; MCP in Plan 4. */
+/** How the sender talks to a knock server: HttpKnockClient or McpKnockClient. */
 export interface KnockClient {
   startKnock(i: { owner: Address; message: string; payer: Address }): Promise<StartKnockResponse>;
   finalize(knockId: Hex, token: string, signature: Hex): Promise<unknown>;

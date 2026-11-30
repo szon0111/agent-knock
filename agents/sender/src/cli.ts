@@ -5,6 +5,8 @@ import { privateKeyToAccount } from "viem/accounts";
 import { OnChainReader } from "./chain";
 import { HttpKnockClient } from "./client";
 import { runKnock } from "./run";
+import { McpKnockClient } from "./mcpClient";
+import type { KnockClient } from "./client";
 
 function need(name: string, v: string | undefined): string {
   if (!v) {
@@ -23,8 +25,8 @@ const { values } = parseArgs({
     transport: { type: "string", default: "http" },
   },
 });
-if (values.transport !== "http") {
-  console.error("only --transport http exists until Plan 4 adds MCP");
+if (values.transport !== "http" && values.transport !== "mcp") {
+  console.error("--transport must be http or mcp");
   process.exit(2);
 }
 
@@ -35,11 +37,15 @@ const reader = new OnChainReader({
   termsRpcUrl: need("TERMS_RPC_URL", env.TERMS_RPC_URL),
   termsContract: getAddress(need("TERMS_KNOCKBOND_ADDRESS", env.TERMS_KNOCKBOND_ADDRESS)),
 });
+const server = need("--server", values.server);
+const client: KnockClient & { close?: () => Promise<void> } = values.transport === "mcp"
+  ? new McpKnockClient(new URL("/mcp", server).toString())
+  : new HttpKnockClient(server);
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 
 try {
   const result = await runKnock({
-    client: new HttpKnockClient(need("--server", values.server)),
+    client,
     chain: reader,
     account: privateKeyToAccount(need("SENDER_PRIVATE_KEY", env.SENDER_PRIVATE_KEY) as Hex),
     pinned: {
@@ -58,4 +64,5 @@ try {
   process.exitCode = 1;
 } finally {
   rl.close();
+  await client.close?.();
 }

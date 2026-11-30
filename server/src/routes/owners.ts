@@ -36,7 +36,13 @@ export function mountOwnerRoutes(app: Hono, rt: Runtime): void {
   app.post("/owners/terms", async (c) => c.json(await owners.setTerms(await auth.owner(c), await jsonBody(c), ip(c))));
   app.post("/owners/delegate", async (c) => c.json(await owners.setDelegate(await auth.owner(c), await jsonBody(c), ip(c))));
   app.put("/inbox/note", async (c) => c.json(await owners.setNote(await auth.owner(c), await jsonBody(c))));
-  app.get("/inbox", async (c) => c.json(await owners.inbox(await auth.owner(c))));
+  app.get("/inbox", async (c) => {
+    const body = await owners.inbox(await auth.owner(c));
+    // Private, and the same URL as the page: never store it, and key any cache on Accept.
+    c.header("cache-control", "no-store");
+    c.header("vary", "accept");
+    return c.json(body);
+  });
   app.post("/knocks/:id/reply", guard, async (c) => c.json(await owners.reply(await auth.owner(c), c.req.param("id"), await jsonBody(c))));
   app.post("/knocks/:id/junk", guard, async (c) => c.json(await owners.junk(await auth.owner(c), c.req.param("id"), await jsonBody(c))));
 }

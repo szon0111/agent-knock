@@ -80,3 +80,23 @@ describe("serving web/dist next to Plan 3's routes", () => {
     }
   }, 60_000);
 });
+
+// Final review Important 3: one URL, two representations: say so, and never store the private JSON.
+describe("caching headers for /inbox", () => {
+  test("the page varies on Accept; the owner's JSON is no-store and varies on Accept", async () => {
+    const { harness, signIn } = await import("./harness");
+    const h = await harness();
+    try {
+      const app = createApp({ runtime: h.runtime, webDist: dist });
+      const page = await app.request("/inbox", { headers: HTML });
+      expect((page.headers.get("vary") ?? "").toLowerCase()).toContain("accept");
+      const s = await signIn(h);
+      const api = await app.request("/inbox", { headers: { ...JSON_, ...s } });
+      expect(api.status).toBe(200);
+      expect(api.headers.get("cache-control")).toBe("no-store");
+      expect((api.headers.get("vary") ?? "").toLowerCase()).toContain("accept");
+    } finally {
+      await h.stop();
+    }
+  }, 60_000);
+});

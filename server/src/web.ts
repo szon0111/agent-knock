@@ -27,6 +27,8 @@ export function mountWeb(app: Hono, distDir: string | null): void {
       return c.body(await Bun.file(indexPath).text(), 200, {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-cache",
+        // /inbox and /i/:owner are also API paths: the cache must key on Accept.
+        vary: "accept",
       });
     }
     await next();

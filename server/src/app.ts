@@ -2,6 +2,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { ApiError } from "./errors";
 import { outboundIp, type Fetcher } from "./ip";
+import { mountKnockRoutes } from "./routes/knocks";
 import type { Runtime } from "./runtime";
 
 export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime } = {}): Hono {
@@ -51,6 +52,7 @@ export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime } = {}): 
   };
   app.use("/i/*", requireReady);
   app.use("/knocks/*", requireReady);
+  if (rt) mountKnockRoutes(app, rt);
 
   return app;
 }

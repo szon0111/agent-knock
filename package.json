@@ -1,8 +1,13 @@
 {
   "name": "agent-knock",
   "private": true,
-  "workspaces": ["server", "shared", "agents/sender"],
+  "workspaces": [
+    "server",
+    "shared",
+    "agents/sender",
+    "web"
+  ],
   "scripts": {
-    "test": "(cd contracts && forge build) && ./scripts/copy-abi.sh && (cd shared && bun test) && (cd server && bun test) && (cd agents/sender && bun test)"
+    "test": "(cd contracts && forge build) && ./scripts/copy-abi.sh && (cd shared && bun test) && (cd server && bun test) && (cd agents/sender && bun test) && (cd web && bun test)"
   }
 }

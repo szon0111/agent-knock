@@ -8,6 +8,9 @@ import { HSP_STATUSES } from "../hsp/types";
 import type { Runtime } from "../runtime";
 import { errText } from "../redact";
 
+/** Reconcile transactions per knock, so dust sent again and again cannot drain the relayer. */
+export const RECONCILE_TX_PER_KNOCK = 3;
+
 export interface JobHooks {
   /** Called once after a knock becomes `held`. Plan 3 runs the receiving agent here. */
   onDelivered?: (knockId: string) => Promise<void>;
@@ -22,6 +25,8 @@ export class Jobs {
   private polling = false;
   private sweeping = false;
   private reconciling = false;
+  /** Reconcile transactions sent per knock since this process started. */
+  private reconcileTxs = new Map<string, number>();
   private timers: ReturnType<typeof setInterval>[] = [];
 
   constructor(private rt: Runtime, private hooks: JobHooks = {}) {}
@@ -240,20 +245,29 @@ export class Jobs {
         try {
           const bal = await p.balanceOf(r.depositAddress as Address);
           if (bal === 0n) continue;
+          const sent = this.reconcileTxs.get(r.id) ?? 0;
+          if (sent >= RECONCILE_TX_PER_KNOCK) {
+            if (sent === RECONCILE_TX_PER_KNOCK) console.error(`[reconcile] ${r.id}: ${sent} transactions already; skipping it from now on`);
+            this.reconcileTxs.set(r.id, sent + 1);
+            continue;
+          }
           const k = await p.readKnock(r.id as Hex);
           if (k.state === KnockChainState.None) {
             if (r.state !== "failed" && r.state !== "refunded_short") continue;
             if (bal < BigInt(r.amount)) {
+              this.reconcileTxs.set(r.id, sent + 1);
               await p.send("refundShort", this.params(r));
             } else {
               if (!(await this.paidByHsp(r))) {
                 console.error(`[reconcile] ${r.id}: full deposit but HSP reports no payment; not delivered`);
                 continue;
               }
+              this.reconcileTxs.set(r.id, sent + 1);
               const moved = await transition(this.db, r.id, ["failed", "refunded_short"], "submitted", { statusReason: null });
               if (moved) await this.deliver(moved);
             }
           } else {
+            this.reconcileTxs.set(r.id, sent + 1);
             await p.send("rescue", [r.id, r.token]);
           }
           n++;

@@ -103,4 +103,24 @@ describe("jobs: agent retry, abandoned knocks, reconciliation", () => {
     const ids = (await h.db.select().from(sessions)).map((r) => r.id).sort();
     expect(ids).toEqual(["just-expired", "live"]);
   });
+
+  // Final review Important 1: dust sent again and again to a deposit address cannot make the relayer pay forever.
+  test("reconcile sends at most RECONCILE_TX_PER_KNOCK transactions for one knock", async () => {
+    const { RECONCILE_TX_PER_KNOCK } = await import("../src/jobs");
+    const k = await submittedKnock(h, "dust target");
+    await h.runtime.jobs.pollOnce();
+    const row = await knockRow(h, k.knockId);
+    const txs = () => h.pub.getTransactionCount({ address: h.relayer.address });
+    for (let i = 0; i < RECONCILE_TX_PER_KNOCK; i++) {
+      await mint(row.depositAddress as Address, 1n);
+      const before = await txs();
+      await h.runtime.jobs.reconcileOnce();
+      expect(await txs()).toBe(before + 1);
+    }
+    await mint(row.depositAddress as Address, 1n);
+    const before = await txs();
+    await h.runtime.jobs.reconcileOnce();
+    expect(await txs()).toBe(before);
+  });
+
 });

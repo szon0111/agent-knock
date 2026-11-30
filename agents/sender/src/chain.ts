@@ -1,4 +1,7 @@
-import { createPublicClient, erc20Abi, http, type Address, type Hex, type PublicClient } from "viem";
+import {
+  BaseError, ContractFunctionRevertedError, ContractFunctionZeroDataError, createPublicClient, erc20Abi, http,
+  type Address, type Hex, type PublicClient,
+} from "viem";
 import { knockBondAbi, PERMIT2_ADDRESS, permit2Abi, permit2NonceSlot, type KnockParams } from "@agent-knock/shared";
 
 export interface ChainReader {
@@ -9,14 +12,17 @@ export interface ChainReader {
   symbol(token: Address): Promise<string>;
   /** Latest block timestamp on the pinned payment chain (EIP-3009 checks validBefore against it). */
   blockTime(): Promise<bigint>;
-  /** EIP-3009 authorizationState(authorizer, nonce): true if used; null if the token does not expose it. */
+  /**
+   * EIP-3009 authorizationState(authorizer, nonce): true if used; null if the token answers but does
+   * not expose it. Throws if the state cannot be read (an RPC failure), so the caller can fail closed.
+   */
   authorizationUsed(token: Address, authorizer: Address, nonce: Hex): Promise<boolean | null>;
   /** True if the address has contract code on the pinned payment chain. */
   hasCode(address: Address): Promise<boolean>;
   /** ERC-20 allowance(owner, spender) on the pinned payment chain. */
   allowance(token: Address, owner: Address, spender: Address): Promise<bigint>;
-  /** Permit2 nonceBitmap bit for this nonce: true if used; null if Permit2 cannot be read. */
-  permit2NonceUsed(owner: Address, nonce: bigint): Promise<boolean | null>;
+  /** Permit2 nonceBitmap bit for this nonce: true if used. Throws if it cannot be read. */
+  permit2NonceUsed(owner: Address, nonce: bigint): Promise<boolean>;
 }
 
 const AUTHORIZATION_STATE_ABI = [
@@ -80,8 +86,13 @@ export class OnChainReader implements ChainReader {
       return await this.pay.readContract({
         address: token, abi: AUTHORIZATION_STATE_ABI, functionName: "authorizationState", args: [authorizer, nonce],
       });
-    } catch {
-      return null; // the token has no authorizationState
+    } catch (e) {
+      // The token answered without the function (empty data or a revert): it has no authorizationState.
+      // Anything else (the RPC failed) is rethrown: "cannot read" must not look like "not used".
+      if (e instanceof BaseError && e.walk((x) => x instanceof ContractFunctionZeroDataError || x instanceof ContractFunctionRevertedError)) {
+        return null;
+      }
+      throw e;
     }
   }
 
@@ -94,13 +105,10 @@ export class OnChainReader implements ChainReader {
     return this.pay.readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [owner, spender] });
   }
 
-  async permit2NonceUsed(owner: Address, nonce: bigint): Promise<boolean | null> {
+  /** Throws on a failed read: Permit2's code is checked before signing, so the read is expected to work. */
+  async permit2NonceUsed(owner: Address, nonce: bigint): Promise<boolean> {
     const { wordPos, bit } = permit2NonceSlot(nonce);
-    try {
-      const word = await this.pay.readContract({ address: PERMIT2_ADDRESS, abi: permit2Abi, functionName: "nonceBitmap", args: [owner, wordPos] });
-      return ((word >> bit) & 1n) === 1n;
-    } catch {
-      return null;
-    }
+    const word = await this.pay.readContract({ address: PERMIT2_ADDRESS, abi: permit2Abi, functionName: "nonceBitmap", args: [owner, wordPos] });
+    return ((word >> bit) & 1n) === 1n;
   }
 }

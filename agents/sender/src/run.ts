@@ -48,9 +48,21 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
   let previous: { kind: "eip3009" | "permit2"; validBefore: bigint; nonce: Hex; token: Address } | null = null;
 
   const stopIfUsed = async (p: { kind: "eip3009" | "permit2"; nonce: Hex; token: Address }) => {
-    const used = p.kind === "permit2"
-      ? await o.chain.permit2NonceUsed(o.account.address, BigInt(p.nonce))
-      : await o.chain.authorizationUsed(p.token, o.account.address, p.nonce);
+    // Fail closed: if the old authorization's state cannot be read, it may have been used, so never sign again.
+    let used: boolean | null;
+    try {
+      used = p.kind === "permit2"
+        ? await o.chain.permit2NonceUsed(o.account.address, BigInt(p.nonce))
+        : await o.chain.authorizationUsed(p.token, o.account.address, p.nonce);
+    } catch (e) {
+      throw new SenderCheckError(
+        "previous_authorization_unknown",
+        `cannot read whether the previous payment authorization was used (${(e as Error).message.split("\n")[0]}); not signing again`,
+      );
+    }
+    if (used === null && p.kind === "permit2") {
+      throw new SenderCheckError("previous_authorization_unknown", "cannot read the previous Permit2 nonce; not signing again");
+    }
     if (used === true) {
       throw new SenderCheckError("previous_authorization_used", "the previous payment authorization was already used; not signing again");
     }

@@ -107,7 +107,10 @@ class RequoteClient extends FakeClient {
   override async requote() { this.calls.push("requote"); this.chainAtRequote.push(this.chainT.t); return this.second; }
 }
 
-function requoteSetup(secondEndsAfterS: number, o: { chainLagS?: number; used?: boolean; permit2?: boolean } = {}) {
+function requoteSetup(
+  secondEndsAfterS: number,
+  o: { chainLagS?: number; used?: boolean; permit2?: boolean; unreadable?: ChainReader } = {},
+) {
   const clock = { t: Date.now() };
   // Block time: starts chainLagS behind the local clock and advances with it.
   const chainT = { t: Math.floor(clock.t / 1000) - (o.chainLagS ?? 0) };
@@ -130,10 +133,16 @@ function requoteSetup(secondEndsAfterS: number, o: { chainLagS?: number; used?: 
     decimals: (t) => reader.decimals(t),
     symbol: (t) => reader.symbol(t),
     blockTime: async () => BigInt(chainT.t),
-    authorizationUsed: async (_t, _a, nonce) => { usedQueries.push(nonce); return o.used ?? false; },
+    authorizationUsed: async (t, a, nonce) => {
+      usedQueries.push(nonce);
+      return o.unreadable ? o.unreadable.authorizationUsed(t, a, nonce) : o.used ?? false;
+    },
     hasCode: async () => true,
     allowance: async () => 10n ** 30n,
-    permit2NonceUsed: async (_owner, nonce) => { usedQueries.push(`permit2:${nonce}`); return o.used ?? false; },
+    permit2NonceUsed: async (owner, nonce) => {
+      usedQueries.push(`permit2:${nonce}`);
+      return o.unreadable ? o.unreadable.permit2NonceUsed(owner, nonce) : o.used ?? false;
+    },
   };
   const opts = (prompts: string[], extra: Record<string, unknown> = {}) => ({
     client, chain, account: payer, pinned: { contract: fx.bond, chainId: 31337, token: fx.token, permit2Spender: HSP_SPENDER }, owner: owner.address,
@@ -206,4 +215,30 @@ test("Permit2: if the old nonce was used, the sender stops before requoting", as
   const err = await runKnock(opts([])).catch((e) => e);
   expect((err as SenderCheckError).check).toBe("previous_authorization_used");
   expect(client.calls).toEqual(["start", "finalize"]);
+});
+
+// Security finding (fail-open): a failed read of the old authorization's state must block re-signing.
+/** A real OnChainReader whose payment RPC does not answer, so every read throws. */
+const deadRpc = () => new OnChainReader({ paymentRpcUrl: "http://127.0.0.1:1", contract: fx.bond, termsRpcUrl: "http://127.0.0.1:1", termsContract: fx.bond });
+
+test("Permit2: if the old nonce cannot be read, the sender stops and does not sign again", async () => {
+  const { client, opts } = requoteSetup(600, { permit2: true, unreadable: deadRpc() });
+  const prompts: string[] = [];
+  const err = await runKnock(opts(prompts)).catch((e) => e);
+  expect(err).toBeInstanceOf(SenderCheckError);
+  expect((err as SenderCheckError).check).toBe("previous_authorization_unknown");
+  expect(client.calls).toEqual(["start", "finalize"]); // one signature only, no requote
+  expect(prompts).toHaveLength(1);
+});
+
+test("EIP-3009: if authorizationState cannot be read because the RPC fails, the sender stops", async () => {
+  const { client, opts } = requoteSetup(600, { unreadable: deadRpc() });
+  const err = await runKnock(opts([])).catch((e) => e);
+  expect((err as SenderCheckError).check).toBe("previous_authorization_unknown");
+  expect(client.calls).toEqual(["start", "finalize"]);
+});
+
+test("OnChainReader: a token without authorizationState gives null; an RPC failure throws", async () => {
+  expect(await reader.authorizationUsed(fx.token, payer.address, `0x${"33".repeat(32)}`)).toBeNull();
+  await expect(deadRpc().authorizationUsed(fx.token, payer.address, `0x${"33".repeat(32)}`)).rejects.toThrow();
 });

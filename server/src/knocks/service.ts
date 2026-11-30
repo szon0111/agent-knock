@@ -57,6 +57,9 @@ export class KnockService {
     if (typeof message !== "string" || message.length === 0) {
       throw new ApiError(400, "invalid_message", "message must be a non-empty string");
     }
+    if (message.includes("\u0000")) {
+      throw new ApiError(400, "invalid_message", "message must not contain NUL characters");
+    }
     if (messageLength(message) > MAX_MESSAGE_CHARS) {
       throw new ApiError(400, "message_too_long", `message is longer than ${MAX_MESSAGE_CHARS} characters`);
     }

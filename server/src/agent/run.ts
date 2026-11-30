@@ -15,6 +15,25 @@ export const AUTO_REPLY_MARGIN_S = 60n;
 /** Postgres text rejects NUL (B5), so it is stripped before the length cut. */
 const cut = (s: string, n: number) => Array.from(s.replaceAll("\u0000", "")).slice(0, n).join("");
 
+export const NOTE_OVERLAP_MIN = 24;
+const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * True if the draft would carry the owner's note out: after lowercasing and
+ * collapsing whitespace, it shares a substring of NOTE_OVERLAP_MIN or more
+ * characters with the note, or contains a shorter non-empty note in full.
+ */
+export function draftOverlapsNote(draft: string, note: string): boolean {
+  const d = norm(draft);
+  const n = norm(note);
+  if (!n) return false;
+  if (n.length < NOTE_OVERLAP_MIN) return d.includes(n);
+  for (let i = 0; i + NOTE_OVERLAP_MIN <= n.length; i++) {
+    if (d.includes(n.slice(i, i + NOTE_OVERLAP_MIN))) return true;
+  }
+  return false;
+}
+
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   const t = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(`agent timed out after ${ms} ms`)), ms)));
@@ -66,6 +85,11 @@ export async function runAgent(rt: Runtime, knockId: string): Promise<"done" | "
     console.error(`[agent ${knockId}]`, errText(e));
   }
   const stored = { summary: cut(out.summary, 140), suggestion: out.suggestion, draft: cut(out.draft, 2000) };
+  if (fromModel && stored.suggestion === "reply" && draftOverlapsNote(stored.draft, box?.note ?? "")) {
+    // Never auto-send a draft that repeats the owner's note; the owner reviews it.
+    console.warn(`[agent ${knockId}] auto-reply withheld: draft overlaps owner note`);
+    stored.suggestion = "ask owner";
+  }
   const saved = await rt.db.update(knocks)
     .set({ agentSummary: stored.summary, agentSuggestion: stored.suggestion, agentDraft: stored.draft })
     .where(and(eq(knocks.id, knockId), isNull(knocks.agentSummary)))

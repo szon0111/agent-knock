@@ -224,6 +224,7 @@ React, Vite, TanStack Router, TanStack Query, wagmi, Tailwind. The wagmi chain l
 - On a refusal, a parse failure, a timeout or an API error, store `{summary: "Agent unavailable", suggestion: "ask owner", draft: ""}`. Never auto-reply on that path.
 - Runs only once per knock (only if the stored summary is null).
 - Auto-reply only if all are true: suggestion is `reply`; draft is not empty; on-chain `delegateOf(owner)` equals the derived delegate address; on-chain state is `Held`; latest block timestamp + 60 seconds ≤ `replyBy`.
+- **Added 2026-11-30 (security review).** Auto-reply is withheld when the draft overlaps the owner's note: after lowercasing and collapsing whitespace, the draft shares a substring of 24 or more characters with the note, or contains the whole note when the note is shorter than 24 characters. The stored suggestion becomes `ask owner` and the draft is kept for the owner to review. The log says only "auto-reply withheld: draft overlaps owner note". The note keeps its label "may appear in replies; no secrets", and the system prompt tells the model to use it for tone and facts the owner is willing to share, never verbatim.
 - The derived key signs the `Reply` typed data; the relayer submits `replyBySig`.
 - The agent module has no code path to the junk relay.
 

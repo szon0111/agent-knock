@@ -3,6 +3,7 @@ import type { Address, Hex } from "viem";
 import { KnockChainState } from "../chain";
 import { knocks, type Knock } from "../db/schema";
 import { transition } from "../db/transition";
+import { resolveReply } from "../knocks/replies";
 import { HSP_STATUSES } from "../hsp/types";
 import type { Runtime } from "../runtime";
 
@@ -172,7 +173,7 @@ export class Jobs {
     if (state === KnockChainState.Forfeited) return !!(await transition(this.db, r.id, ["held"], "junked"));
     if (state === KnockChainState.Refunded) {
       const rep = await this.rt.payment!.repliedLog(r.id as Hex);
-      if (rep) return !!(await transition(this.db, r.id, ["held"], "replied", { replyHash: rep.replyHash, repliedBy: rep.by }));
+      if (rep) return !!(await resolveReply(this.db, r.id, rep.replyHash!, rep.by!));
       if (await this.rt.payment!.expiredLog(r.id as Hex)) return !!(await transition(this.db, r.id, ["held"], "expired"));
       // Neither log is in range (for example PAYMENT_FROM_BLOCK is past the event): never guess. Stay held, retry.
       console.error(`[sweeper] ${r.id}: Refunded on-chain but no Replied or Expired log from block ${this.rt.payment!.fromBlock}`);

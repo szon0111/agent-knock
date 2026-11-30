@@ -36,4 +36,6 @@ export function mountOwnerRoutes(app: Hono, rt: Runtime): void {
   app.post("/owners/delegate", async (c) => c.json(await owners.setDelegate(await auth.owner(c), await jsonBody(c))));
   app.put("/inbox/note", async (c) => c.json(await owners.setNote(await auth.owner(c), await jsonBody(c))));
   app.get("/inbox", async (c) => c.json(await owners.inbox(await auth.owner(c))));
+  app.post("/knocks/:id/reply", guard, async (c) => c.json(await owners.reply(await auth.owner(c), c.req.param("id"), await jsonBody(c))));
+  app.post("/knocks/:id/junk", guard, async (c) => c.json(await owners.junk(await auth.owner(c), c.req.param("id"), await jsonBody(c))));
 }

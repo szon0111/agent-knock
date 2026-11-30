@@ -1,7 +1,9 @@
 import { and, eq, gt, sql } from "drizzle-orm";
-import { getAddress, recoverTypedDataAddress, zeroAddress, type Address, type Hex, type TransactionReceipt } from "viem";
+import { getAddress, keccak256, recoverTypedDataAddress, toBytes, zeroAddress, type Address, type Hex, type TransactionReceipt } from "viem";
 import { knockBondDomain, knockBondTypes } from "@agent-knock/shared";
-import { inboxes, relays, type Knock } from "../db/schema";
+import { inboxes, knocks, relays, type Knock } from "../db/schema";
+import { transition } from "../db/transition";
+import { liveWindow, relayReply } from "../knocks/replies";
 import { ApiError } from "../errors";
 import { KnockService } from "../knocks/service";
 import type { Runtime } from "../runtime";
@@ -129,5 +131,47 @@ export class OwnerService {
       summary: k.agentSummary, suggestion: k.agentSuggestion, draft: k.agentDraft,
       replyText: k.replyText, repliedBy: k.repliedBy, createdAt: k.createdAt.toISOString(),
     };
+  }
+
+  /** The owner's own knock, or 404 (never 403, so knock IDs of other inboxes are not confirmed). */
+  private async ownKnock(owner: Address, id: string): Promise<Knock> {
+    const [row] = await this.db.select().from(knocks).where(eq(knocks.id, id));
+    if (!row || getAddress(row.owner) !== owner) throw new ApiError(404, "not_found", "no such knock in your inbox");
+    if (row.state !== "held") throw new ApiError(409, "bad_state", `this knock is ${row.state}`);
+    return row;
+  }
+
+  async reply(owner: Address, id: string, b: Record<string, unknown>) {
+    const { payment } = this.rt.readyParts();
+    const text = textField(b.text, 2000, "text");
+    const signature = sigField(b.signature);
+    const row = await this.ownKnock(owner, id);
+    const replyHash = keccak256(toBytes(text));
+    const signer = await this.signer({
+      domain: knockBondDomain(payment.chainId, payment.contract), types: knockBondTypes, primaryType: "Reply",
+      message: { knockId: row.id as Hex, replyHash }, signature,
+    });
+    if (signer !== owner) throw new ApiError(401, "bad_signature", "the signature does not match this text");
+    await liveWindow(this.rt, row.id);
+    return relayReply(this.rt, row.id, text, replyHash, signature, "owner");
+  }
+
+  async junk(owner: Address, id: string, b: Record<string, unknown>) {
+    const { payment } = this.rt.readyParts();
+    const signature = sigField(b.signature);
+    const row = await this.ownKnock(owner, id);
+    const signer = await this.signer({
+      domain: knockBondDomain(payment.chainId, payment.contract), types: knockBondTypes, primaryType: "Junk",
+      message: { knockId: row.id as Hex }, signature,
+    });
+    const master = this.rt.config.delegateMasterSecret;
+    if (master && signer === delegateAccount(master, owner).address) {
+      throw new ApiError(403, "delegate_cannot_junk", "only the owner can mark a knock as junk");
+    }
+    if (signer !== owner) throw new ApiError(401, "bad_signature", "the signature does not match");
+    await liveWindow(this.rt, row.id);
+    const receipt = await this.relay(() => payment.send("junkBySig", [row.id, signature]));
+    await transition(this.db, row.id, ["held"], "junked");
+    return { txHash: receipt.transactionHash, state: "junked" as const };
   }
 }

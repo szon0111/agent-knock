@@ -164,6 +164,8 @@ Calls `expire` on each `held` knock whose `replyBy` is earlier than the **latest
 
 `RATE_IP_PER_HOUR` (default 10) and `RATE_INBOX_PER_HOUR` (default 50). Counted from `knocks.created_at` and `knocks.ip`. The client IP comes from `Fly-Client-IP`.
 
+- **Changed 2026-11-30 (security review).** The IP limit counts every knock from that IP. The inbox limit counts only knocks created in the last hour whose state is `submitted`, `held`, `replied`, `junked`, `expired` or `refunded_short`, because an unpaid knock costs nothing and could otherwise lock an inbox. The inbox limit is checked when a knock is created and again in `submit`, before `submit_payment`; at the cap, `submit` returns `429 inbox_rate_limited` and the knock stays `finalized`. Two submits at the same moment can both pass, so the cap can be exceeded by the number of concurrent submits; each one costs a real deposit.
+
 ## 4. Owners, the web app and the receiving agent
 
 ### 4.1 Sign-in
@@ -238,6 +240,7 @@ Rendered from a template at request time, using the `/api/config` values, so net
 7. Show the recipient, the payer and the exact amount; wait for a yes; sign; finalize.
 8. Wait for a yes again; submit.
 9. Quotes last 5 minutes. On `409 requote_required`, requote, then sign again and finalize again.
+   **Changed 2026-11-30 (security review).** Never hold two live payment authorizations. Before each signature, refuse an EIP-3009 authorization whose `validBefore` is more than 60 seconds after the quote expiry or more than 10 minutes from now. After a requote, do not sign until the payment chain's latest block timestamp is more than 60 seconds past the previous `validBefore`. If the token exposes `authorizationState(authorizer, nonce)` and the old nonce is used, stop: the first payment went through. Every new signature needs its own approval, and the prompt says that it replaces an expired authorization.
 10. Check `GET /knocks/:id` with the knock token. The knock states are listed.
 
 ### 5.2 MCP server at `/mcp`

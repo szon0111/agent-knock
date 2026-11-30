@@ -1,4 +1,4 @@
-import { getAddress, type Address } from "viem";
+import { getAddress, type Address, type Hex } from "viem";
 
 /** EIP-712 data as it travels in JSON: numbers may be strings. */
 export interface TypedDataJson {
@@ -39,6 +39,10 @@ export interface PaymentTarget {
   token: Address;
   /** The EIP-712 domain's chainId, or null when the domain has none. */
   chainId: number | null;
+  /** EIP-3009 validity window (unix seconds) and nonce of the authorization. */
+  validAfter: bigint;
+  validBefore: bigint;
+  nonce: Hex;
 }
 
 /**
@@ -55,5 +59,8 @@ export function paymentTarget(t: TypedDataJson): PaymentTarget {
     value: BigInt(String(m.value)),
     token: getAddress(String(t.domain.verifyingContract)),
     chainId: t.domain.chainId === undefined || t.domain.chainId === null ? null : Number(t.domain.chainId),
+    validAfter: BigInt(String(m.validAfter)),
+    validBefore: BigInt(String(m.validBefore)),
+    nonce: String(m.nonce) as Hex,
   };
 }

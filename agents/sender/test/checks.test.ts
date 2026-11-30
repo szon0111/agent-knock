@@ -83,3 +83,12 @@ test("typed data for a different chain is refused (A1)", async () => {
   const { chainId: _drop, ...noChain } = other.domain;
   await failsWith({ ...v, eip712: { ...other, domain: noChain } }, "eip712_chain");
 });
+
+test("an authorization that outlives the quote, or lasts over 10 minutes, is refused before signing", async () => {
+  const v = validResponse(fx);
+  const hourAway = Math.floor(Date.now() / 1000) + 3600;
+  await failsWith({ ...v, eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, hourAway) }, "authorization_too_long");
+  const farQuote = { ...v, quoteExpiresAt: new Date(hourAway * 1000).toISOString() };
+  await failsWith({ ...farQuote, eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, hourAway) }, "authorization_too_long");
+  await failsWith({ ...v, quoteExpiresAt: null }, "authorization_too_long");
+});

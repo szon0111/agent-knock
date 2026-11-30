@@ -9,7 +9,12 @@ export const owner = privateKeyToAccount(ANVIL_KEYS.owner);
 export const payer = privateKeyToAccount(ANVIL_KEYS.payer);
 export const stranger = privateKeyToAccount(ANVIL_KEYS.stranger);
 
-export function transferJson(from: Address, to: Address, value: string, token: Address): TypedDataJson {
+/** Quotes in the fixtures expire 5 minutes from now; their authorization ends then too. */
+export const quoteEnd = () => Math.floor(Date.now() / 1000) + 300;
+
+export function transferJson(
+  from: Address, to: Address, value: string, token: Address, validBefore: number = quoteEnd(), nonce: Hex = `0x${"33".repeat(32)}`,
+): TypedDataJson {
   return {
     domain: { name: "USD Coin", version: "2", chainId: 31337, verifyingContract: token },
     types: {
@@ -19,7 +24,7 @@ export function transferJson(from: Address, to: Address, value: string, token: A
       ],
     },
     primaryType: "TransferWithAuthorization",
-    message: { from, to, value, validAfter: "0", validBefore: "9999999999", nonce: `0x${"33".repeat(32)}` },
+    message: { from, to, value, validAfter: "0", validBefore: String(validBefore), nonce },
   };
 }
 
@@ -33,6 +38,6 @@ export function validResponse(f: Fixture, forOwner: Address = owner.address): St
     knockId, state: "quoted", owner: owner.address, payer: payer.address, token: f.token, amount: "1000000",
     replyWindow: "300", messageHash: mh, nonce, depositAddress: dep, contract: f.bond, chainId: 31337,
     eip712: transferJson(payer.address, dep, "1000000", f.token), tokenTotalRaw: "1000000",
-    quoteExpiresAt: new Date(Date.now() + 300_000).toISOString(), hspMode: "standin", knockToken: "tok",
+    quoteExpiresAt: new Date(quoteEnd() * 1000).toISOString(), hspMode: "standin", knockToken: "tok",
   };
 }

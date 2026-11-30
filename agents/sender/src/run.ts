@@ -1,5 +1,5 @@
 import { formatUnits, type Address, type Hex, type LocalAccount } from "viem";
-import { hydrateTypedData } from "@agent-knock/shared";
+import { hydrateTypedData, paymentTarget } from "@agent-knock/shared";
 import type { ChainReader } from "./chain";
 import { SenderCheckError, checkStart, type Pinned } from "./checks";
 import { KnockApiError, type KnockClient, type KnockStatus } from "./client";
@@ -20,7 +20,14 @@ export interface RunOptions {
   maxPolls?: number;
   /** Refuse a quote more than this % above the deposit (A1). Default 10. */
   capPct?: number;
+  /** Clock in milliseconds and a sleep, both injectable for tests. */
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+  /** After a requote, how long to wait for the previous authorization to lapse. Default 15 minutes. */
+  prevAuthTimeoutMs?: number;
 }
+
+const REPLACES = "This replaces an expired payment authorization.";
 
 const MAX_QUOTES = 3;
 
@@ -32,17 +39,34 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
   if (!token) throw new Error("the server returned no knock token");
   const knockId = r.knockId;
 
+  const now = o.now ?? Date.now;
+  const sleep = o.sleep ?? ((ms: number) => Bun.sleep(ms));
+  let previousValidBefore: bigint | null = null;
+
   for (let attempt = 1; ; attempt++) {
     if (r.knockId !== knockId) throw new SenderCheckError("knock_id", "the requote changed the knock ID");
+    if (previousValidBefore !== null) {
+      // Never hold two live authorizations: wait until the old one can no longer be submitted.
+      const deadline = now() + (o.prevAuthTimeoutMs ?? 15 * 60_000);
+      while (BigInt(Math.floor(now() / 1000)) <= previousValidBefore) {
+        if (now() >= deadline) {
+          throw new SenderCheckError("previous_authorization_live", `the previous authorization is valid until ${previousValidBefore}`);
+        }
+        log("waiting for the previous payment authorization to expire before signing again");
+        await sleep(5_000);
+      }
+    }
     await checkStart(r, {
-      owner: o.owner, payer: o.account.address, message: o.message, pinned: o.pinned, chain: o.chain, capPct: o.capPct,
+      owner: o.owner, payer: o.account.address, message: o.message, pinned: o.pinned, chain: o.chain, capPct: o.capPct, now,
     });
     log(`checked: deposit address ${r.depositAddress} matches the pinned contract for inbox ${r.owner}`);
     const [decimals, symbol] = await Promise.all([o.chain.decimals(r.token), o.chain.symbol(r.token)]);
     const amount = `${formatUnits(BigInt(r.tokenTotalRaw), decimals)} ${symbol} (${r.tokenTotalRaw} raw units of token ${r.token})`;
     const what = `${amount} from ${r.payer} to deposit address ${r.depositAddress} (inbox ${r.owner})`;
-    if (!(await o.prompt(`Sign a payment of ${what}?`))) throw new SenderStopped("you declined to sign");
+    const ask = `${previousValidBefore !== null ? `${REPLACES} ` : ""}Sign a payment of ${what}?`;
+    if (!(await o.prompt(ask))) throw new SenderStopped("you declined to sign");
     const signature = await o.account.signTypedData(hydrateTypedData(r.eip712) as never);
+    previousValidBefore = paymentTarget(r.eip712).validBefore;
     try {
       await o.client.finalize(knockId, token, signature);
       if (!(await o.prompt(`Submit the signed payment of ${what}?`))) throw new SenderStopped("you declined to submit");

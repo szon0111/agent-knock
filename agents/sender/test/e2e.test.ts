@@ -14,7 +14,7 @@ test("sender agent → server → stand-in → deposit → poller opens → owne
   const h = await harness();
   let driving = true;
   try {
-    const client = new HttpKnockClient("http://knock.test", (url, init) => h.app.request(url, init));
+    const client = new HttpKnockClient("http://knock.test", async (url, init) => h.app.request(url, init));
     const chain = new OnChainReader({ paymentRpcUrl: h.anvil.rpcUrl, contract: h.fx.bond, termsRpcUrl: h.anvil.rpcUrl, termsContract: h.fx.bond });
     const prompts: string[] = [];
     const driver = (async () => {

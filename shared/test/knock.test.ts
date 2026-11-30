@@ -91,7 +91,10 @@ test("hydrateTypedData turns JSON numbers into bigints; paymentTarget reads the 
   expect(t.domain.chainId).toBe(31337);
   expect(t.message.value).toBe(1_000_000n);
   expect("EIP712Domain" in t.types).toBe(false);
-  expect(paymentTarget(json)).toEqual({ from: p.payer, to: p.owner, value: 1_000_000n, token: p.token, chainId: 31337 });
+  expect(paymentTarget(json)).toEqual({
+    from: p.payer, to: p.owner, value: 1_000_000n, token: p.token, chainId: 31337,
+    validAfter: 0n, validBefore: 99n, nonce: p.nonce,
+  });
   const noChain: TypedDataJson = { ...json, domain: { name: "USD Coin", version: "2", verifyingContract: p.token } };
   expect(paymentTarget(noChain).chainId).toBeNull();
   expect(() => paymentTarget({ ...json, primaryType: "PermitTransferFrom" })).toThrow("unsupported");

@@ -5,7 +5,7 @@ import { outboundIp, type Fetcher } from "./ip";
 import { mountKnockRoutes } from "./routes/knocks";
 import type { Runtime } from "./runtime";
 
-export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime } = {}): Hono {
+export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime; startupReason?: string } = {}): Hono {
   const app = new Hono();
   const rt = deps.runtime;
 
@@ -24,7 +24,9 @@ export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime } = {}): 
   });
 
   app.get("/api/config", (c) =>
-    rt ? c.json(rt.apiConfig()) : c.json({ ready: false, notReadyReason: "server is not configured" }, 503),
+    rt
+      ? c.json(rt.apiConfig())
+      : c.json({ ready: false, notReadyReason: deps.startupReason ?? "server is not configured" }, 503),
   );
 
   if (rt?.standin) {

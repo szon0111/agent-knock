@@ -8,10 +8,24 @@ import { ANVIL_KEYS, deployFixture, ownerSetTerms, startAnvil, type Anvil, type 
 import type { AgentModel } from "../src/agent/model";
 import { createApp } from "../src/app";
 import { loadConfig } from "../src/config";
-import { createDb, type Db } from "../src/db";
+import { closeDb, createDb, type Db } from "../src/db";
+import postgres from "postgres";
 import { knocks } from "../src/db/schema";
 import { Standin, type StandinOptions } from "../src/hsp/standin";
 import { Runtime } from "../src/runtime";
+
+async function freshPgDatabase(adminUrl: string): Promise<string> {
+  const name = `t_${crypto.randomUUID().replaceAll("-", "")}`;
+  const admin = postgres(adminUrl, { max: 1, onnotice: () => {} });
+  try {
+    await admin.unsafe(`create database ${name}`);
+  } finally {
+    await admin.end();
+  }
+  const u = new URL(adminUrl);
+  u.pathname = `/${name}`;
+  return u.toString();
+}
 
 export interface HarnessOptions {
   env?: Record<string, string>;
@@ -25,7 +39,10 @@ export interface HarnessOptions {
 export async function harness(opts: HarnessOptions = {}) {
   const anvil: Anvil = await startAnvil();
   const fx: Fixture = await deployFixture(anvil.rpcUrl, { decimals: opts.decimals });
-  const db: Db = await createDb();
+  // TEST_PG_URL (a real Postgres, e.g. docker postgres:17): each harness gets its own fresh
+  // database through postgres-js, the driver production uses. Otherwise in-memory PGlite.
+  const pg = process.env.TEST_PG_URL ? await freshPgDatabase(process.env.TEST_PG_URL) : null;
+  const db: Db = pg ? await createDb({ databaseUrl: pg }) : await createDb();
   const standin = new Standin({
     rpcUrl: anvil.rpcUrl, chainId: anvil.chainId, token: fx.token, minterKey: ANVIL_KEYS.deployer, ...opts.standin,
   });
@@ -44,6 +61,7 @@ export async function harness(opts: HarnessOptions = {}) {
     SESSION_SECRET: "test-session-secret-0123456789abcdef",
     DELEGATE_MASTER_SECRET: `0x${"11".repeat(32)}`,
     RELAY_PER_OWNER_PER_DAY: "1000",
+    AUTH_NONCE_IP_PER_HOUR: "1000",
     ...opts.env,
   };
   const runtime = await Runtime.create(loadConfig(env), { db, agentModel: opts.agentModel });
@@ -65,6 +83,7 @@ export async function harness(opts: HarnessOptions = {}) {
       await runtime.hsp.close();
       standinServer.stop(true);
       anvil.stop();
+      if (pg) await closeDb(db);
     },
   };
 }

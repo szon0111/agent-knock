@@ -278,6 +278,8 @@ Rendered from a template at request time, using the `/api/config` values, so net
 
 ### 6.3 Environment values
 
+**Database rule (2026-11-30):** PGlite needs about 1.1 GB of memory (measured), so it runs only in tests and local development. Every deployed server uses Neon through `DATABASE_URL`; live mode without it takes no knocks and does not start PGlite.
+
 Server: `HSP_MODE`, `HSP_MERCHANT_NAME`, `DATABASE_URL`, `RELAYER_PRIVATE_KEY`, `DELEGATE_MASTER_SECRET`, `SESSION_SECRET`, `ANTHROPIC_API_KEY`, `AGENT_MODEL`, `TERMS_CHAIN_ID`, `TERMS_RPC_URL`, `TERMS_CONTRACT`, `PAYMENT_CONTRACT`, `PAYMENT_RPC_URL`, `RATE_IP_PER_HOUR`, `RATE_INBOX_PER_HOUR`, `RELAY_PER_OWNER_PER_DAY`. All secrets live in Fly.io secrets and a git-ignored local `.env`.
 
 ### 6.4 Stored data additions
@@ -359,7 +361,7 @@ Times are KST and are estimates. The rows run one after another.
 | --- | --- |
 | Fly.io account with a dedicated outbound IP | Step 1. **Done 2026-11-30: app `agent-knock`, personal org, egress IPv4 `209.71.120.156` (nrt)** |
 | Testnet HSK for the deployer and relayer | Step 2 |
-| Neon database | Step 4 |
+| Neon database | Step 4. **Done 2026-11-30: project `agent-knock` (`billowing-band-86568462`), org `Tom`, region `aws-ap-southeast-1`, Postgres 17, free plan; `DATABASE_URL` in `.env` and staged as a Fly secret** |
 | Exact team name for `HSP_MERCHANT_NAME` | Step 5. **Provided 2026-11-30: `onchaintom`** |
 | HSP test token in the sender wallet, and Permit2 approval gas if needed | Step 5 |
 | Real HSK on mainnet 177 for the deployer and relayer | Mainnet deployment after step 5 |

@@ -12,7 +12,7 @@ export class McpKnockClient implements KnockClient {
   /** One connection, shared by concurrent first calls. */
   private conn(): Promise<Client> {
     this.connecting ??= (async () => {
-      const client = new Client({ name: "agent-knock-sender", version: "0.4.0" });
+      const client = new Client({ name: "agent-knock-sender", version: "0.5.0" });
       const f = this.fetcher;
       const transport = new StreamableHTTPClientTransport(
         new URL(this.url),
@@ -20,7 +20,10 @@ export class McpKnockClient implements KnockClient {
       );
       await client.connect(transport);
       return client;
-    })();
+    })().catch((e) => {
+      this.connecting = null; // retry on the next call
+      throw e;
+    });
     return this.connecting;
   }
 
@@ -32,6 +35,8 @@ export class McpKnockClient implements KnockClient {
     try {
       data = JSON.parse(text);
     } catch {
+      // The SDK answers invalid arguments with a plain-text isError result, not the server's JSON error.
+      if (res.isError) throw new KnockApiError(400, "mcp_invalid_arguments", text.replace(/\s+/g, " ").slice(0, 200));
       throw new KnockApiError(502, "mcp_bad_response", "the MCP server answered with text that is not JSON");
     }
     if (res.isError) {
@@ -59,6 +64,11 @@ export class McpKnockClient implements KnockClient {
   async close(): Promise<void> {
     const c = this.connecting;
     this.connecting = null;
-    if (c) await (await c).close();
+    if (!c) return;
+    try {
+      await (await c).close();
+    } catch {
+      // the connection never opened, or is already closed
+    }
   }
 }

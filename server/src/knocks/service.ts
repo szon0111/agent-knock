@@ -9,6 +9,7 @@ import { ApiError } from "../errors";
 import { HSP_STATUSES, HspError, deserializePrepared, isQuoteExpired, serializePrepared, type PreparedPayment } from "../hsp/types";
 import type { Runtime } from "../runtime";
 import { bearerToken, newKnockToken, tokenMatches } from "./token";
+import { assertKnockId } from "./id";
 import { errText } from "../redact";
 
 export const MIN_REPLY_WINDOW = 60n;
@@ -112,6 +113,7 @@ export class KnockService {
   }
 
   async finalize(id: string, header: string | undefined, b: { signature?: unknown }) {
+    id = assertKnockId(id); // stored IDs are lowercase; later queries reuse this id
     const row = await this.authed(id, header);
     const signature = b.signature;
     if (typeof signature !== "string" || !isHex(signature) || signature.length < 132) {
@@ -136,6 +138,7 @@ export class KnockService {
   }
 
   async submit(id: string, header: string | undefined) {
+    id = assertKnockId(id); // stored IDs are lowercase; later queries reuse this id
     const row = await this.authed(id, header);
     if (["submitted", "held", "replied", "junked", "expired", "refunded_short"].includes(row.state)) {
       return { knockId: id, state: row.state, hspStatus: row.hspStatus };
@@ -187,6 +190,7 @@ export class KnockService {
   }
 
   async requote(id: string, header: string | undefined) {
+    id = assertKnockId(id); // stored IDs are lowercase; later queries reuse this id
     const row = await this.authed(id, header);
     if (row.state !== "quoted" && row.state !== "finalized") throw KnockService.badState(row.state, "requote");
     if (row.cartExpiry.getTime() <= Date.now()) {
@@ -264,6 +268,7 @@ export class KnockService {
   }
 
   protected async find(id: string): Promise<Knock> {
+    id = assertKnockId(id); // stored IDs are lowercase; later queries reuse this id
     const [row] = await this.db.select().from(knocks).where(eq(knocks.id, id));
     if (!row) throw new ApiError(404, "not_found", "no such knock");
     return row;
@@ -278,6 +283,7 @@ export class KnockService {
   }
 
   async get(id: string, header: string | undefined) {
+    id = assertKnockId(id); // stored IDs are lowercase; later queries reuse this id
     const row = await this.find(id);
     const pub = {
       knockId: row.id, state: row.state, owner: row.owner, depositAddress: row.depositAddress,

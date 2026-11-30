@@ -11,7 +11,7 @@ import { errDetail } from "./redact";
 import { mountWeb } from "./web";
 
 export function createApp(
-  deps: { fetcher?: Fetcher; runtime?: Runtime; startupReason?: string; webDist?: string | null } = {},
+  deps: { fetcher?: Fetcher; runtime?: Runtime; startupReason?: string; webDist?: string | null; publicOrigin?: string } = {},
 ): Hono {
   const app = new Hono();
   const rt = deps.runtime;
@@ -43,7 +43,7 @@ export function createApp(
   app.get("/knock.md", (c) => {
     const md = rt
       ? renderKnockMd(rt.apiConfig(), rt.config.publicOrigin)
-      : renderKnockMd(null, new URL(c.req.url).origin, deps.startupReason ?? null);
+      : renderKnockMd(null, deps.publicOrigin ?? new URL(c.req.url).origin, deps.startupReason ?? null);
     return c.body(md, 200, { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-cache" });
   });
 

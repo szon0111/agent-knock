@@ -47,6 +47,8 @@ export interface Config {
   agentEnabled: boolean;
   agentTimeoutMs: number;
   reconcileMs: number;
+  /** How long the readiness loop waits between get_chain_config retries (CONFIG_RETRY_MS, default 5 minutes; D4). */
+  configRetryMs: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -124,6 +126,7 @@ export function loadConfig(env: Env): Config {
     rateIpPerHour: num("RATE_IP_PER_HOUR", 10),
     rateInboxPerHour: num("RATE_INBOX_PER_HOUR", 50),
     pollMs: num("POLL_MS", 15_000),
+    configRetryMs: num("CONFIG_RETRY_MS", 300_000),
     sweepMs: num("SWEEP_MS", 30_000),
     cartTtlMs: num("CART_TTL_MS", 30 * 60_000),
     pgliteDir: env.PGLITE_DIR || null,

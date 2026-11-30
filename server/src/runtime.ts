@@ -32,12 +32,20 @@ export interface ApiConfig {
   notReadyReason: NotReadyReason | null;
 }
 
+/** Schedules the readiness loop's next try (injectable for tests). */
+export interface LoopTimer {
+  set(fn: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+}
+
 export class Runtime {
   chainConfig: ChainConfig | null = null;
   payment: PaymentChain | null = null;
   terms: TermsChain | null = null;
   notReadyReason: NotReadyReason | null = "starting";
-  private loop: ReturnType<typeof setInterval> | null = null;
+  private loop: unknown = null;
+  private loopStopped = false;
+  private loopTimer: LoopTimer = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
   private termsQueue: TxQueue | null = null;
   readonly jobs: Jobs;
 
@@ -119,16 +127,21 @@ export class Runtime {
     return true;
   }
 
-  /** Retries until ready, then stops. */
-  startConfigLoop(ms = 10_000): void {
+  /**
+   * Tries get_chain_config now, then every CONFIG_RETRY_MS (default 5 minutes, D4) until ready.
+   * The probe script covers the manual "is HSP open yet" check, so the loop need not hurry.
+   */
+  startConfigLoop(o: { retryMs?: number; timer?: LoopTimer } = {}): void {
+    const retryMs = o.retryMs ?? this.config.configRetryMs;
+    if (o.timer) this.loopTimer = o.timer;
+    const timer = this.loopTimer;
+    this.loopStopped = false;
     const tick = async () => {
-      if (this.isReady()) return;
-      if ((await this.loadChainConfigOnce()) && this.loop) {
-        clearInterval(this.loop);
-        this.loop = null;
-      }
+      this.loop = null;
+      if (this.isReady() || this.loopStopped) return;
+      if (await this.loadChainConfigOnce()) return;
+      if (!this.loopStopped) this.loop = timer.set(() => void tick(), retryMs);
     };
-    this.loop = setInterval(() => void tick(), ms);
     void tick();
   }
 
@@ -171,7 +184,8 @@ export class Runtime {
 
   stop(): void {
     this.jobs.stop();
-    if (this.loop) clearInterval(this.loop);
+    this.loopStopped = true;
+    if (this.loop !== null) this.loopTimer.clear(this.loop);
     this.loop = null;
   }
 }

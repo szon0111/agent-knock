@@ -7,6 +7,7 @@ import { transition } from "../db/transition";
 import { liveWindow, relayReply } from "../knocks/replies";
 import { ApiError } from "../errors";
 import { KnockService } from "../knocks/service";
+import { assertKnockId } from "../knocks/id";
 import type { Runtime } from "../runtime";
 import { delegateAccount } from "./delegate";
 import { boolField, nowSec, sigField, textField, uintIn } from "./input";
@@ -222,6 +223,7 @@ export class OwnerService {
 
   /** The owner's own knock, or 404 (never 403, so knock IDs of other inboxes are not confirmed). */
   private async ownKnock(owner: Address, id: string): Promise<Knock> {
+    id = assertKnockId(id);
     const [row] = await this.db.select().from(knocks).where(eq(knocks.id, id));
     if (!row || getAddress(row.owner) !== owner) throw new ApiError(404, "not_found", "no such knock in your inbox");
     if (row.state !== "held") throw new ApiError(409, "bad_state", `this knock is ${row.state}`);

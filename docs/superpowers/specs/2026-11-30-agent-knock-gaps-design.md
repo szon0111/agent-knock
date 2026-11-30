@@ -246,7 +246,7 @@ Rendered from a template at request time, using the `/api/config` values, so net
 - Each tool description repeats the two rules from SPEC.md: check the deposit address (and the signed data, as in 5.1), and get a yes before signing and before submitting.
 - The tools call the same service functions as the HTTP routes.
 - The sender signs on its own side. The server never sees a sender key.
-- **Unverified:** that the MCP TypeScript SDK's Streamable HTTP server transport mounts on Hono under Bun. Spend 30 minutes on a check during step 3.
+- **Verified 2026-11-30:** `@modelcontextprotocol/sdk` 1.32.2 `WebStandardStreamableHTTPServerTransport` (stateless: `sessionIdGenerator: undefined`, `enableJsonResponse: true`, one server and transport per request, `transport.handleRequest(c.req.raw)`) runs on Hono under Bun 1.3.6; the SDK's `StreamableHTTPClientTransport` listed and called a tool through it.
 
 ### 5.3 Sample sender agent (`agents/sender/`)
 

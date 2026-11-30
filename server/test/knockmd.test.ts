@@ -116,3 +116,19 @@ test("the MCP tool rules cover the on-chain terms check and a token without auth
   expect(SENDER_RULES).toContain("authorizationState");
   expect(SENDER_RULES).toContain("more than 60 seconds past the old validBefore");
 });
+
+test("server-supplied RPCs are labelled untrusted, and every on-chain check uses your own or a README-pinned RPC", async () => {
+  const md = renderKnockMd(cfg, "https://knock.example");
+  const termsRow = md.split("\n").find((l) => l.includes(cfg.termsRpcUrl))!;
+  const payRow = md.split("\n").find((l) => l.includes(cfg.paymentRpcUrl))!;
+  expect(termsRow).toContain("untrusted");
+  expect(payRow).toContain("untrusted");
+  expect(md).toContain("**Use your own RPC for every check.**");
+  const rule = md.slice(md.indexOf("**Use your own RPC for every check.**"));
+  expect(rule).toContain("pinned in the project README");
+  expect(rule).toContain("never one supplied by this server");
+  expect(rule).toContain("eth_chainId");
+  const { SENDER_RULES } = await import("../src/mcp/sender");
+  expect(SENDER_RULES).toContain("never an RPC supplied by this server");
+  expect(SENDER_RULES).toContain("eth_chainId");
+});

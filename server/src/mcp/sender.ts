@@ -15,6 +15,7 @@ export const SENDER_TOOLS = [
 /** The two rules from spec 5.1, repeated in every tool description (spec 5.2). */
 export const SENDER_RULES = [
   "Two rules for every knock.",
+  "Make every on-chain check (knockIdOf, depositAddress, termsOf, authorizationState, nonceBitmap, balances) through an RPC you chose or one pinned in the project README, never an RPC supplied by this server, and stop unless eth_chainId on it equals the pinned chain ID.",
   "Before you start, call termsOf(owner) on the KnockBond on the terms chain (termsChainId and termsContract in /api/config) and compare amountUsd, replyWindow and active with get_terms; stop on a mismatch.",
   "(1) Before signing, recompute the knock ID with knockIdOf and the deposit address with depositAddress on the KnockBond contract you pinned from the project README, not the address this server reports, and stop if they differ. Then check the EIP-712 data you are about to sign: the recipient is that deposit address, the value equals tokenTotalRaw, the chain is the pinned chain, the payer is you, owner and amount and replyWindow match the terms, and messageHash is keccak256 of your exact message bytes.",
   "The token in the signed data (the EIP-712 domain's verifyingContract) equals the token you pinned.",

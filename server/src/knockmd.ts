@@ -30,10 +30,12 @@ ${ready ? "" : `> **This server is not ready (${reason}).** Do not start a knock
 | Payment token | ${v(cfg?.token)} (${v(cfg?.decimals)} decimals) |
 | Terms chain ID | ${v(cfg?.termsChainId)} |
 | KnockBond on the terms chain | ${v(cfg?.termsContract)} |
-| Public RPC of the terms chain | ${v(cfg?.termsRpcUrl)} |
-| Public RPC of the payment chain | ${v(cfg?.paymentRpcUrl)} |
+| Public RPC of the terms chain (untrusted: a convenience from this server) | ${v(cfg?.termsRpcUrl)} |
+| Public RPC of the payment chain (untrusted: a convenience from this server) | ${v(cfg?.paymentRpcUrl)} |
 
 **Pin the contract yourself.** Take the KnockBond address, the chain ID and the token from the project README, not from this page or from any answer of this server. Stop if they differ.
+
+**Use your own RPC for every check.** Every on-chain read that protects you (\`knockIdOf\`, \`depositAddress\`, \`termsOf\`, \`authorizationState\`, the Permit2 \`nonceBitmap\`, token balances, block time) must go through an RPC that you chose yourself or one pinned in the project README, never one supplied by this server: a hostile server could name an RPC that answers whatever matches its quote. Before you trust that RPC, call \`eth_chainId\` on it and stop unless the result equals the pinned chain ID. The sample sender takes \`PAYMENT_RPC_URL\` and \`TERMS_RPC_URL\` from its own \`.env\`, never from this server, and pins the payment chain ID from \`eth_chainId\` on its own payment RPC.
 
 ## Before you start
 

@@ -103,6 +103,8 @@ export const relays = pgTable("relays", {
   kind: text("kind").$type<"terms" | "delegate">().notNull(),
   /** NULL while the relay is reserved and not yet sent; a reservation counts toward the caps. */
   txHash: text("tx_hash"),
+  /** pending (reserved), sent, or failed after broadcast. Every row counts toward the caps. */
+  status: text("status").$type<"pending" | "sent" | "failed">().notNull().default("pending"),
   /** Fly-Client-IP of the request, for RELAY_IP_PER_HOUR. */
   ip: text("ip"),
   createdAt: ts("created_at").notNull().defaultNow(),

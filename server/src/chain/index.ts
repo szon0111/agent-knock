@@ -19,6 +19,14 @@ export interface TxRequest {
   args: readonly unknown[];
 }
 
+/** A transaction was broadcast (gas paid) but its receipt failed or it reverted on-chain. */
+export class TxSentError extends Error {
+  constructor(readonly hash: Hex, message: string) {
+    super(message);
+    this.name = "TxSentError";
+  }
+}
+
 /**
  * One relayer wallet, one chain, one transaction at a time, so nonces never
  * collide. Each send simulates first, so a revert spends no gas.
@@ -32,8 +40,14 @@ export class TxQueue {
     const run = async () => {
       const { request } = await this.pub.simulateContract({ ...req, account: this.account } as never);
       const hash = await this.wallet.writeContract(request as never);
-      const receipt = await this.pub.waitForTransactionReceipt({ hash });
-      if (receipt.status !== "success") throw new Error(`transaction ${hash} reverted`);
+      // From here on the transaction is out and gas is spent: failures carry the hash.
+      let receipt: TransactionReceipt;
+      try {
+        receipt = await this.pub.waitForTransactionReceipt({ hash });
+      } catch (e) {
+        throw new TxSentError(hash, `transaction ${hash} sent, receipt failed: ${(e as Error).message}`);
+      }
+      if (receipt.status !== "success") throw new TxSentError(hash, `transaction ${hash} reverted`);
       return receipt;
     };
     const p = this.tail.then(run, run);

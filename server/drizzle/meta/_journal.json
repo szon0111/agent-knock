@@ -22,6 +22,13 @@
       "when": 1796034869948,
       "tag": "0002_relay_reservation",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796035213000,
+      "tag": "0003_relay_status",
+      "breakpoints": true
     }
   ]
 }

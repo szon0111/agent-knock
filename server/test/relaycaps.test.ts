@@ -1,4 +1,4 @@
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { knockBondDomain, knockBondTypes } from "@agent-knock/shared";
 import { createTestClient, http, keccak256, parseEther, toBytes, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
@@ -81,6 +81,32 @@ describe("owner relay caps under concurrency (security review: check-then-act ra
       const rows = await h.db.select().from(relays);
       expect(rows.length).toBe(1);
       expect(rows[0]!.txHash).toMatch(/^0x[0-9a-f]{64}$/);
+    } finally {
+      await h.stop();
+    }
+  });
+});
+
+describe("owner relay reservation after broadcast (security review: freed slot after paid gas)", () => {
+  test("a relay that fails after its transaction was broadcast keeps its row (hash, failed) and still counts", async () => {
+    const h = await harness({ env: { RELAY_PER_OWNER_PER_DAY: "1" } });
+    try {
+      const s = await signIn(h);
+      const queue = h.runtime.terms!.queue!;
+      const before = await h.pub.getTransactionCount({ address: h.relayer.address });
+      // The transaction is really sent (gas is paid); only the receipt wait fails.
+      const spy = spyOn(queue.pub, "waitForTransactionReceipt").mockImplementationOnce(async () => { throw new Error("receipt timeout"); });
+      const r = await h.request("/owners/terms", ownerJson(await termsBody(h, h.owner, 400n), s));
+      spy.mockRestore();
+      expect(r.status).toBe(409);
+      expect(await h.pub.getTransactionCount({ address: h.relayer.address })).toBe(before + 1);
+      const { relays } = await import("../src/db/schema");
+      const rows = await h.db.select().from(relays);
+      expect(rows.length).toBe(1);
+      expect(rows[0]!.txHash).toMatch(/^0x[0-9a-f]{64}$/);
+      expect(rows[0]!.status).toBe("failed");
+      const next = await h.request("/owners/terms", ownerJson(await termsBody(h, h.owner, 401n), s));
+      expect(next.status).toBe(429);
     } finally {
       await h.stop();
     }

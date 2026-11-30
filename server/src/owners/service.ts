@@ -1,6 +1,6 @@
 import { and, eq, gt, sql } from "drizzle-orm";
 import { getAddress, keccak256, recoverTypedDataAddress, toBytes, zeroAddress, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
-import type { TxQueue } from "../chain";
+import { TxSentError, type TxQueue } from "../chain";
 import { knockBondDomain, knockBondTypes } from "@agent-knock/shared";
 import { inboxes, knocks, relays, type Knock } from "../db/schema";
 import { transition } from "../db/transition";
@@ -77,17 +77,33 @@ export class OwnerService {
     });
   }
 
-  /** Runs the floor check and the relay for a reservation; records the hash, or frees the slot on any failure. */
+  /**
+   * Runs the floor check and the relay for a reservation. The row is deleted
+   * only when nothing was broadcast (floor refusal, simulation or send error).
+   * After a broadcast the gas is spent, so the row keeps its hash, is marked
+   * failed, and still counts toward every cap.
+   */
   private async relayReserved(id: number, chain: Parameters<OwnerService["relayerFloor"]>[0], send: () => Promise<TransactionReceipt>) {
     try {
       await this.relayerFloor(chain);
-      const receipt = await this.relay(send);
-      await this.db.update(relays).set({ txHash: receipt.transactionHash }).where(eq(relays.id, id));
-      return receipt;
     } catch (e) {
       await this.db.delete(relays).where(eq(relays.id, id));
       throw e;
     }
+    let receipt: TransactionReceipt;
+    try {
+      receipt = await send();
+    } catch (e) {
+      console.error("[relay]", errText(e));
+      if (e instanceof TxSentError) {
+        await this.db.update(relays).set({ txHash: e.hash, status: "failed" }).where(eq(relays.id, id));
+        throw new ApiError(409, "relay_failed", "the transaction was sent but did not succeed");
+      }
+      await this.db.delete(relays).where(eq(relays.id, id));
+      throw new ApiError(409, "relay_reverted", "the transaction would revert, so nothing was sent");
+    }
+    await this.db.update(relays).set({ txHash: receipt.transactionHash, status: "sent" }).where(eq(relays.id, id));
+    return receipt;
   }
 
   private async checkRelayCap(owner: Address, ip: string) {

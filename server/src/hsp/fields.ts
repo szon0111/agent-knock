@@ -134,3 +134,24 @@ export function parseError(r: unknown): { code: number | null; message: string }
   const code = e.code ?? e.error_code ?? null;
   return { code: code === null ? null : Number(code), message: String(e.message ?? e.error ?? "HSP error") };
 }
+
+export type HspToolName = (typeof TOOLS)[keyof typeof TOOLS];
+
+/**
+ * What this file sends (args) and reads (result) for each tool. compare.ts checks a
+ * live HSP snapshot against it (build step 5). Keep it in step with the functions above;
+ * test/compare.test.ts fails if the args drift.
+ */
+export const EXPECTED: Record<HspToolName, { args: readonly string[]; result: readonly string[] }> = {
+  get_chain_config: { args: [], result: ["network", "chain_id", "token_address", "decimals", "protocol"] },
+  create_order: { args: ["merchant_name", "pay_to", "cart_mandate"], result: ["flow_id", "payment_request_id"] },
+  get_order: { args: ["flow_id"], result: [] },
+  prepare_payment: {
+    args: ["flow_id", "payer_address", "protocol"],
+    result: ["eip712", "token_total_raw", "quote_expires_at", "cart_hash", "payment_payload", "payment_mandate_contents"],
+  },
+  finalize_payment: { args: ["signature", "cart_hash", "payment_payload", "payment_mandate_contents"], result: ["payment_mandate_json"] },
+  estimate_fee: { args: ["flow_id"], result: [] },
+  submit_payment: { args: ["payment_mandate_json"], result: ["status"] },
+  query_payment: { args: ["flow_id", "expected_merchant_name"], result: ["status", "tx_signature", "attribution_verified", "status_reason"] },
+};

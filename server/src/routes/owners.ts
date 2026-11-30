@@ -20,7 +20,8 @@ export function mountOwnerRoutes(app: Hono, rt: Runtime): void {
   const guard = ownerGuard(rt.config.publicOrigin);
   app.use("/auth/*", guard);
 
-  app.get("/auth/nonce", async (c) => c.json({ nonce: await auth.newNonce() }));
+  const ip = (c: Context) => c.req.header("fly-client-ip") ?? "local";
+  app.get("/auth/nonce", async (c) => c.json({ nonce: await auth.newNonce(ip(c)) }));
   app.post("/auth/verify", async (c) => c.json({ address: await auth.signIn(c, await jsonBody(c)) }));
   app.post("/auth/logout", async (c) => {
     await auth.signOut(c);
@@ -32,7 +33,6 @@ export function mountOwnerRoutes(app: Hono, rt: Runtime): void {
   app.use("/owners/*", guard);
   app.use("/inbox", guard);
   app.use("/inbox/*", guard);
-  const ip = (c: Context) => c.req.header("fly-client-ip") ?? "local";
   app.post("/owners/terms", async (c) => c.json(await owners.setTerms(await auth.owner(c), await jsonBody(c), ip(c))));
   app.post("/owners/delegate", async (c) => c.json(await owners.setDelegate(await auth.owner(c), await jsonBody(c), ip(c))));
   app.put("/inbox/note", async (c) => c.json(await owners.setNote(await auth.owner(c), await jsonBody(c))));

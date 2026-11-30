@@ -90,3 +90,18 @@ describe("owner sign-in (spec 4.1)", () => {
     expect((await me(s)).status).toBe(200); // none of those signed the owner out
   });
 });
+
+// Final review Important 2: GET /auth/nonce stores a row per call, so it is limited per client IP.
+test("AUTH_NONCE_IP_PER_HOUR limits nonces per Fly-Client-IP; other IPs still get one", async () => {
+  const h = await harness({ env: { AUTH_NONCE_IP_PER_HOUR: "3" } });
+  try {
+    const get = (ip: string) => h.request("/auth/nonce", { headers: { "fly-client-ip": ip } });
+    for (let i = 0; i < 3; i++) expect((await get("203.0.113.90")).status).toBe(200);
+    const over = await get("203.0.113.90");
+    expect(over.status).toBe(429);
+    expect(await over.json()).toMatchObject({ error: "nonce_rate_limited" });
+    expect((await get("203.0.113.91")).status).toBe(200);
+  } finally {
+    await h.stop();
+  }
+});

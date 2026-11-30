@@ -83,9 +83,11 @@ export const hspEvents = pgTable("hsp_events", {
 /** One row per SIWE nonce. Single-use, valid for 10 minutes. */
 export const authNonces = pgTable("auth_nonces", {
   nonce: text("nonce").primaryKey(),
+  /** Fly-Client-IP of the request, for AUTH_NONCE_IP_PER_HOUR. */
+  ip: text("ip"),
   createdAt: ts("created_at").notNull().defaultNow(),
   usedAt: ts("used_at"),
-});
+}, (t) => [index("auth_nonces_ip_created_idx").on(t.ip, t.createdAt)]);
 
 /** An owner's session. The cookie carries the signed session ID; logout revokes the row. */
 export const sessions = pgTable("sessions", {

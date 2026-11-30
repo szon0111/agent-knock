@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { getAddress, isHex, recoverMessageAddress, type Address } from "viem";
@@ -20,10 +20,16 @@ export class OwnerAuth {
     return s;
   }
 
-  async newNonce(): Promise<string> {
+  /** A single-use nonce. Each one stores a row, so they are limited per client IP per hour. */
+  async newNonce(ip: string): Promise<string> {
     this.secret();
+    const [r] = await this.rt.db.select({ n: sql<number>`count(*)::int` }).from(authNonces)
+      .where(and(eq(authNonces.ip, ip), gt(authNonces.createdAt, new Date(Date.now() - 3_600_000))));
+    if (r!.n >= this.rt.config.authNonceIpPerHour) {
+      throw new ApiError(429, "nonce_rate_limited", "too many sign-in attempts from your network; try again later");
+    }
     const nonce = generateSiweNonce();
-    await this.rt.db.insert(authNonces).values({ nonce });
+    await this.rt.db.insert(authNonces).values({ nonce, ip });
     return nonce;
   }
 

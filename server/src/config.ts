@@ -40,6 +40,8 @@ export interface Config {
   relayIpPerHour: number;
   /** Below this native balance, owner-initiated relays are refused. Jobs are never refused. */
   relayerMinBalanceWei: bigint;
+  /** GET /auth/nonce calls per client IP per hour (each stores a row). */
+  authNonceIpPerHour: number;
   agentModel: string;
   /** True when ANTHROPIC_API_KEY is set. The key itself is read by the SDK, never stored here. */
   agentEnabled: boolean;
@@ -133,6 +135,7 @@ export function loadConfig(env: Env): Config {
     delegateMasterSecret: master as Hex | null,
     relayPerOwnerPerDay: num("RELAY_PER_OWNER_PER_DAY", 5),
     relayGlobalPerHour: num("RELAY_GLOBAL_PER_HOUR", 60),
+    authNonceIpPerHour: num("AUTH_NONCE_IP_PER_HOUR", 30),
     relayIpPerHour: num("RELAY_IP_PER_HOUR", 10),
     relayerMinBalanceWei: env.RELAYER_MIN_BALANCE_WEI ? weiValue(env.RELAYER_MIN_BALANCE_WEI) : 20_000_000_000_000_000n,
     agentModel: env.AGENT_MODEL || "claude-opus-5-5",

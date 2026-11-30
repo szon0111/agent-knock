@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { ANVIL_KEYS, deployFixture, ownerSetTerms, startAnvil, type Anvil, type Fixture } from "@agent-knock/shared/testing";
-import { OnChainReader } from "../src/chain";
+import { OnChainReader, type ChainReader } from "../src/chain";
 import { SenderCheckError } from "../src/checks";
 import type { KnockClient, KnockStatus, StartKnockResponse } from "../src/client";
 import { SenderStopped, runKnock } from "../src/run";
@@ -89,35 +89,52 @@ test("a quote whose authorization lasts an hour is refused before any prompt or 
 /** First finalize says requote_required; requote returns a fresh quote that ends later. Clock is fake. */
 class RequoteClient extends FakeClient {
   finalizedAt: number[] = [];
-  constructor(private first: StartKnockResponse, private second: StartKnockResponse, private clock: { t: number }) {
+  chainAtFinalize: number[] = [];
+  constructor(
+    private first: StartKnockResponse, private second: StartKnockResponse,
+    private clock: { t: number }, private chainT: { t: number },
+  ) {
     super(first);
   }
   override async finalize() {
     this.calls.push("finalize");
     this.finalizedAt.push(this.clock.t);
+    this.chainAtFinalize.push(this.chainT.t);
     if (this.finalizedAt.length === 1) throw new KnockApiError(409, "requote_required", "the quote expired");
     return {};
   }
   override async requote() { this.calls.push("requote"); return this.second; }
 }
 
-function requoteSetup(secondEndsAfterS: number) {
+function requoteSetup(secondEndsAfterS: number, o: { chainLagS?: number; used?: boolean } = {}) {
   const clock = { t: Date.now() };
+  // Block time: starts chainLagS behind the local clock and advances with it.
+  const chainT = { t: Math.floor(clock.t / 1000) - (o.chainLagS ?? 0) };
   const v = validResponse(fx);
   const firstEnd = Math.floor(clock.t / 1000) + 300;
   const first = { ...v, eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, firstEnd) };
-  const secondEnd = Math.floor(clock.t / 1000) + secondEndsAfterS;
+  const secondEnd = Math.floor(clock.t / 1000) + secondEndsAfterS + (o.chainLagS ?? 0);
   const second = {
     ...v, quoteExpiresAt: new Date(secondEnd * 1000).toISOString(),
     eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, secondEnd, `0x${"44".repeat(32)}`),
   };
-  const client = new RequoteClient(first, second, clock);
+  const client = new RequoteClient(first, second, clock, chainT);
+  const usedQueries: string[] = [];
+  const chain: ChainReader = {
+    knockIdOf: (p) => reader.knockIdOf(p),
+    depositAddress: (id) => reader.depositAddress(id),
+    termsOf: (a) => reader.termsOf(a),
+    decimals: (t) => reader.decimals(t),
+    symbol: (t) => reader.symbol(t),
+    blockTime: async () => BigInt(chainT.t),
+    authorizationUsed: async (_t, _a, nonce) => { usedQueries.push(nonce); return o.used ?? false; },
+  };
   const opts = (prompts: string[], extra: Record<string, unknown> = {}) => ({
-    client, chain: reader, account: payer, pinned: { contract: fx.bond, chainId: 31337, token: fx.token }, owner: owner.address,
+    client, chain, account: payer, pinned: { contract: fx.bond, chainId: 31337, token: fx.token }, owner: owner.address,
     message: MESSAGE, prompt: async (q: string) => { prompts.push(q); return true; }, log: () => {}, pollMs: 1,
-    now: () => clock.t, sleep: async (ms: number) => { clock.t += ms; }, ...extra,
+    now: () => clock.t, sleep: async (ms: number) => { clock.t += ms; chainT.t += Math.floor(ms / 1000); }, ...extra,
   });
-  return { client, firstEnd, opts };
+  return { client, firstEnd, opts, usedQueries };
 }
 
 test("after a requote, the sender waits for the old authorization to lapse, then asks again and signs", async () => {
@@ -126,7 +143,7 @@ test("after a requote, the sender waits for the old authorization to lapse, then
   const r = await runKnock(opts(prompts));
   expect(r.status.state).toBe("held");
   expect(client.calls).toEqual(["start", "finalize", "requote", "finalize", "submit", "status"]);
-  expect(client.finalizedAt[1]! / 1000).toBeGreaterThan(firstEnd); // signed only after validBefore passed
+  expect(client.chainAtFinalize[1]!).toBeGreaterThan(firstEnd + 60); // signed only after block time passed validBefore + 60 s
   expect(prompts).toHaveLength(3); // sign, sign again, submit
   expect(prompts[0]).not.toContain("This replaces an expired payment authorization");
   expect(prompts[1]).toContain("This replaces an expired payment authorization");
@@ -138,4 +155,31 @@ test("if the old authorization does not lapse within the timeout, the sender sto
   expect(err).toBeInstanceOf(SenderCheckError);
   expect((err as SenderCheckError).check).toBe("previous_authorization_live");
   expect(client.calls).toEqual(["start", "finalize", "requote"]);
+});
+
+test("the wait uses block time: a local clock past validBefore is not enough", async () => {
+  // The chain runs 200 s behind the local clock.
+  const { client, firstEnd, opts } = requoteSetup(600, { chainLagS: 200 });
+  const r = await runKnock(opts([]));
+  expect(r.status.state).toBe("held");
+  expect(client.finalizedAt[1]! / 1000).toBeGreaterThan(firstEnd + 200); // local clock went well past validBefore
+  expect(client.chainAtFinalize[1]!).toBeGreaterThan(firstEnd + 60);
+});
+
+test("block time short of validBefore + 60 s within the timeout: no second signature", async () => {
+  const { client, opts } = requoteSetup(600, { chainLagS: 200 });
+  // 7 minutes: the local clock passes validBefore (5 min away), block time does not reach validBefore + 60 s.
+  const err = await runKnock(opts([], { prevAuthTimeoutMs: 420_000 })).catch((e) => e);
+  expect((err as SenderCheckError).check).toBe("previous_authorization_live");
+  expect(client.calls).toEqual(["start", "finalize", "requote"]);
+});
+
+test("if the old authorization was already used, the sender stops and does not sign again", async () => {
+  const { client, opts, usedQueries } = requoteSetup(600, { used: true });
+  const prompts: string[] = [];
+  const err = await runKnock(opts(prompts)).catch((e) => e);
+  expect((err as SenderCheckError).check).toBe("previous_authorization_used");
+  expect(usedQueries).toEqual([`0x${"33".repeat(32)}`]);
+  expect(client.calls).toEqual(["start", "finalize", "requote"]);
+  expect(prompts).toHaveLength(1);
 });

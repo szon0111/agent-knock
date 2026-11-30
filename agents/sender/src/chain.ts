@@ -7,7 +7,19 @@ export interface ChainReader {
   termsOf(owner: Address): Promise<{ amountUsd: bigint; replyWindow: bigint; active: boolean }>;
   decimals(token: Address): Promise<number>;
   symbol(token: Address): Promise<string>;
+  /** Latest block timestamp on the pinned payment chain (EIP-3009 checks validBefore against it). */
+  blockTime(): Promise<bigint>;
+  /** EIP-3009 authorizationState(authorizer, nonce): true if used; null if the token does not expose it. */
+  authorizationUsed(token: Address, authorizer: Address, nonce: Hex): Promise<boolean | null>;
 }
+
+const AUTHORIZATION_STATE_ABI = [
+  {
+    type: "function", name: "authorizationState", stateMutability: "view",
+    inputs: [{ name: "authorizer", type: "address" }, { name: "nonce", type: "bytes32" }],
+    outputs: [{ name: "", type: "bool" }],
+  },
+] as const;
 
 /** Reads the PINNED contracts directly, never through the knock server. */
 export class OnChainReader implements ChainReader {
@@ -51,5 +63,19 @@ export class OnChainReader implements ChainReader {
 
   symbol(token: Address): Promise<string> {
     return this.pay.readContract({ address: token, abi: erc20Abi, functionName: "symbol" });
+  }
+
+  async blockTime(): Promise<bigint> {
+    return (await this.pay.getBlock()).timestamp;
+  }
+
+  async authorizationUsed(token: Address, authorizer: Address, nonce: Hex): Promise<boolean | null> {
+    try {
+      return await this.pay.readContract({
+        address: token, abi: AUTHORIZATION_STATE_ABI, functionName: "authorizationState", args: [authorizer, nonce],
+      });
+    } catch {
+      return null; // the token has no authorizationState
+    }
   }
 }

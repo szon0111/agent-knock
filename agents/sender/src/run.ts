@@ -28,6 +28,7 @@ export interface RunOptions {
 }
 
 const REPLACES = "This replaces an expired payment authorization.";
+const LAPSE_MARGIN_S = 60n;
 
 const MAX_QUOTES = 3;
 
@@ -41,21 +42,35 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
 
   const now = o.now ?? Date.now;
   const sleep = o.sleep ?? ((ms: number) => Bun.sleep(ms));
-  let previousValidBefore: bigint | null = null;
+  let previous: { validBefore: bigint; nonce: Hex; token: Address } | null = null;
+
+  const stopIfUsed = async (p: { nonce: Hex; token: Address }) => {
+    if ((await o.chain.authorizationUsed(p.token, o.account.address, p.nonce)) === true) {
+      throw new SenderCheckError("previous_authorization_used", "the previous payment authorization was already used; not signing again");
+    }
+  };
+
+  /**
+   * Never hold two live authorizations. EIP-3009 checks validBefore against block time, so wait until
+   * the pinned chain's latest block is more than 60 s past the old validBefore (bounded by the timeout).
+   * If the token shows the old authorization as used, the first payment went through: stop.
+   */
+  const waitForLapse = async (p: { validBefore: bigint; nonce: Hex; token: Address }) => {
+    await stopIfUsed(p);
+    const deadline = now() + (o.prevAuthTimeoutMs ?? 15 * 60_000);
+    while ((await o.chain.blockTime()) <= p.validBefore + LAPSE_MARGIN_S) {
+      if (now() >= deadline) {
+        throw new SenderCheckError("previous_authorization_live", `the previous authorization is valid until ${p.validBefore}`);
+      }
+      log("waiting for the previous payment authorization to expire on-chain before signing again");
+      await sleep(5_000);
+    }
+    await stopIfUsed(p);
+  };
 
   for (let attempt = 1; ; attempt++) {
     if (r.knockId !== knockId) throw new SenderCheckError("knock_id", "the requote changed the knock ID");
-    if (previousValidBefore !== null) {
-      // Never hold two live authorizations: wait until the old one can no longer be submitted.
-      const deadline = now() + (o.prevAuthTimeoutMs ?? 15 * 60_000);
-      while (BigInt(Math.floor(now() / 1000)) <= previousValidBefore) {
-        if (now() >= deadline) {
-          throw new SenderCheckError("previous_authorization_live", `the previous authorization is valid until ${previousValidBefore}`);
-        }
-        log("waiting for the previous payment authorization to expire before signing again");
-        await sleep(5_000);
-      }
-    }
+    if (previous !== null) await waitForLapse(previous);
     await checkStart(r, {
       owner: o.owner, payer: o.account.address, message: o.message, pinned: o.pinned, chain: o.chain, capPct: o.capPct, now,
     });
@@ -63,10 +78,11 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
     const [decimals, symbol] = await Promise.all([o.chain.decimals(r.token), o.chain.symbol(r.token)]);
     const amount = `${formatUnits(BigInt(r.tokenTotalRaw), decimals)} ${symbol} (${r.tokenTotalRaw} raw units of token ${r.token})`;
     const what = `${amount} from ${r.payer} to deposit address ${r.depositAddress} (inbox ${r.owner})`;
-    const ask = `${previousValidBefore !== null ? `${REPLACES} ` : ""}Sign a payment of ${what}?`;
+    const ask = `${previous !== null ? `${REPLACES} ` : ""}Sign a payment of ${what}?`;
     if (!(await o.prompt(ask))) throw new SenderStopped("you declined to sign");
     const signature = await o.account.signTypedData(hydrateTypedData(r.eip712) as never);
-    previousValidBefore = paymentTarget(r.eip712).validBefore;
+    const signed = paymentTarget(r.eip712);
+    previous = { validBefore: signed.validBefore, nonce: signed.nonce, token: signed.token };
     try {
       await o.client.finalize(knockId, token, signature);
       if (!(await o.prompt(`Submit the signed payment of ${what}?`))) throw new SenderStopped("you declined to submit");

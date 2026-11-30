@@ -1049,7 +1049,7 @@ Making the repository public is the user's action, after they read the README.
 - No new files.
 
 **Interfaces:**
-- Consumes: everything above, the Fly app `agent-knock` (personal org; flyctl is logged in as the szon0111 account), and the current release.
+- Consumes: everything above, the Fly app `agent-knock` (flyctl is logged in as the app owner's account), and the current release.
 
 - [ ] **Step 1: Run the whole suite**
 

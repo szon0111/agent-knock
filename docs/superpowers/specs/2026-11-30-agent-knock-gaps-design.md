@@ -371,7 +371,7 @@ Times are KST and are estimates. The rows run one after another.
 | --- | --- |
 | Fly.io account with a dedicated outbound IP | Step 1. **Done 2026-11-30: app `agent-knock`, personal org, egress IPv4 `209.71.120.156` (nrt)** |
 | Testnet HSK for the deployer and relayer | Step 2 |
-| Neon database | Step 4. **Done 2026-11-30: project `agent-knock` (`billowing-band-86568462`), org `Tom`, region `aws-ap-southeast-1`, Postgres 17, free plan; `DATABASE_URL` in `.env` and staged as a Fly secret** |
+| Neon database | Step 4. **Done 2026-11-30: a Neon project in the owner's account, Postgres 17, free plan; `DATABASE_URL` in `.env` and staged as a Fly secret** |
 | Exact team name for `HSP_MERCHANT_NAME` | Step 5. **Provided 2026-11-30: `onchaintom`** |
 | HSP test token in the sender wallet, and Permit2 approval gas if needed | Step 5 |
 | Real HSK on mainnet 177 for the deployer and relayer | Mainnet deployment after step 5 |

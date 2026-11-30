@@ -63,7 +63,7 @@ The end-to-end run then uses the stand-in on testnet 133, and the README and vid
    ```
    - **Expected:** both prompts appear (sign, then submit). The final status shows `"state":"held"`, or `"replied"` if the agent answered.
    - If it stops with `authorization_too_long`, go to step 9.
-9. **Set the authorization bounds from the first live quote.** Read the last `prepare_payment` response from `hsp_events` in Neon (project `billowing-band-86568462`), and compare `validBefore` (or the Permit2 `deadline`) with `quote_expires_at`:
+9. **Set the authorization bounds from the first live quote.** Read the last `prepare_payment` response from `hsp_events` in the Neon database that `DATABASE_URL` in `.env` names, and compare `validBefore` (or the Permit2 `deadline`) with `quote_expires_at`:
    ```sql
    select response->'eip712'->'message' as msg, response->>'quote_expires_at' as quote_end
    from hsp_events where tool = 'prepare_payment' order by id desc limit 1;

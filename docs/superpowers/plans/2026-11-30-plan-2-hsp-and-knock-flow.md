@@ -4125,7 +4125,7 @@ git commit -m "test: end-to-end knock against the stand-in; image includes share
 
 - [ ] **Step 6: Deploy and check that `/api/ip` still answers**
 
-This replaces the running image of the Fly app `agent-knock` (personal org of the szon0111 Fly account). The app has no users yet; the only thing that must keep working is `GET /api/ip`, which HSP's allowlist request depends on.
+This replaces the running image of the Fly app `agent-knock` (in the owner's personal Fly organization). The app has no users yet; the only thing that must keep working is `GET /api/ip`, which HSP's allowlist request depends on.
 
 Run: `fly deploy --ha=false 2>&1 | tail -4`
 Expected: `Visit your newly deployed app at https://agent-knock.fly.dev/`.

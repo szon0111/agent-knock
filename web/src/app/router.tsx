@@ -26,18 +26,19 @@ const RAIL_ITEM = cn(
 
 function Brand() {
   return (
-    <Link to="/" className={cn("flex items-center gap-2 rounded-lg px-2.5", FOCUS_RING)}>
+    <Link to="/" className={cn("flex shrink-0 items-center gap-2 rounded-lg px-1 md:px-2.5", FOCUS_RING)}>
       <span className="whitespace-nowrap font-heading text-lg text-foreground">Agent Knock</span>
       <span className="rounded-[5px] bg-primary/10 px-1.5 py-[3px] font-bold text-[9px] text-primary tracking-[0.8px]">TESTNET</span>
     </Link>
   );
 }
 
-function NavLinks() {
+// In the phone top bar the rows are tighter, so the brand and both links fit in 390 px.
+function NavLinks({ compact = false }: { compact?: boolean }) {
   return (
     <>
       {NAV.map(({ to, label, icon: Icon }) => (
-        <Link key={to} to={to} className={RAIL_ITEM} activeOptions={{ exact: true }}>
+        <Link key={to} to={to} className={cn(RAIL_ITEM, compact && "gap-1.5 px-2 py-1.5 text-[13px] md:py-1.5")} activeOptions={{ exact: true }}>
           <span className="absolute top-1.5 bottom-1.5 left-0 hidden w-[3px] rounded-r-full bg-primary group-[.active]:block" />
           <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
           {label}
@@ -63,8 +64,8 @@ function Layout() {
           <div className="md:hidden">
             <Brand />
           </div>
-          <nav className="flex items-center gap-1 md:hidden">
-            <NavLinks />
+          <nav className="flex min-w-0 items-center gap-0.5 md:hidden">
+            <NavLinks compact />
           </nav>
           <div className="ml-auto flex items-center gap-2">
             {/* Agent Knock has no app-wide wallet button: the inbox connects the wallet when the owner signs in. */}

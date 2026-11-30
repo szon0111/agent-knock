@@ -2,6 +2,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { ApiError } from "./errors";
 import { outboundIp, type Fetcher } from "./ip";
+import { renderKnockMd } from "./knockmd";
 import { mountKnockRoutes } from "./routes/knocks";
 import { mountOwnerRoutes } from "./routes/owners";
 import type { Runtime } from "./runtime";
@@ -36,6 +37,14 @@ export function createApp(
       ? c.json(rt.apiConfig())
       : c.json({ ready: false, notReadyReason: deps.startupReason ?? "server is not configured" }, 503),
   );
+
+  // knock.md (spec 5.1): always answers, rendered from the live config; a notice when not ready.
+  app.get("/knock.md", (c) => {
+    const md = rt
+      ? renderKnockMd(rt.apiConfig(), rt.config.publicOrigin)
+      : renderKnockMd(null, new URL(c.req.url).origin, deps.startupReason ?? null);
+    return c.body(md, 200, { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-cache" });
+  });
 
   if (rt?.standin) {
     const standin = rt.standin;

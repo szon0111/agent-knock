@@ -6,6 +6,7 @@ import { transition } from "../db/transition";
 import { resolveReply } from "../knocks/replies";
 import { HSP_STATUSES } from "../hsp/types";
 import type { Runtime } from "../runtime";
+import { errText } from "../redact";
 
 export interface JobHooks {
   /** Called once after a knock becomes `held`. Plan 3 runs the receiving agent here. */
@@ -54,7 +55,7 @@ export class Jobs {
         try {
           await this.pollKnock(r);
         } catch (e) {
-          console.error(`[poller] ${r.id}: ${(e as Error).message}`);
+          console.error(`[poller] ${r.id}: ${errText(e)}`);
         }
       }
       return rows.length;
@@ -135,7 +136,7 @@ export class Jobs {
       amount: amount.toString(), replyBy: replyBy.toString(), deliveredAt: new Date(),
     });
     if (row && this.hooks.onDelivered) {
-      await this.hooks.onDelivered(id).catch((e) => console.error(`[deliver] ${id}: ${(e as Error).message}`));
+      await this.hooks.onDelivered(id).catch((e) => console.error(`[deliver] ${id}: ${errText(e)}`));
     }
   }
 
@@ -159,7 +160,7 @@ export class Jobs {
             changed++;
           }
         } catch (e) {
-          console.error(`[sweeper] ${r.id}: ${(e as Error).message}`);
+          console.error(`[sweeper] ${r.id}: ${errText(e)}`);
         }
       }
       return changed;

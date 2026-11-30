@@ -102,8 +102,14 @@ export const relays = pgTable("relays", {
   owner: text("owner").notNull(),
   kind: text("kind").$type<"terms" | "delegate">().notNull(),
   txHash: text("tx_hash").notNull(),
+  /** Fly-Client-IP of the request, for RELAY_IP_PER_HOUR. */
+  ip: text("ip"),
   createdAt: ts("created_at").notNull().defaultNow(),
-}, (t) => [index("relays_owner_created_idx").on(t.owner, t.createdAt)]);
+}, (t) => [
+  index("relays_owner_created_idx").on(t.owner, t.createdAt),
+  index("relays_ip_created_idx").on(t.ip, t.createdAt),
+  index("relays_created_idx").on(t.createdAt),
+]);
 
 export type Knock = typeof knocks.$inferSelect;
 export type NewKnock = typeof knocks.$inferInsert;

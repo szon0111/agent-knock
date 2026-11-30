@@ -2,6 +2,7 @@ import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { Runtime } from "./runtime";
 import { bootServer, startupBlocker } from "./startup";
+import { errText } from "./redact";
 
 const port = Number(process.env.PORT ?? 3000);
 
@@ -20,7 +21,7 @@ try {
     }).fetch;
   }
 } catch (e) {
-  console.error("[startup] running without knock routes:", (e as Error).message);
+  console.error("[startup] running without knock routes:", errText(e));
   fetchFn = createApp().fetch;
 }
 

@@ -6,6 +6,7 @@ import { knocks, type Knock, type ReplyCandidate } from "../db/schema";
 import { transition } from "../db/transition";
 import { ApiError } from "../errors";
 import type { Runtime } from "../runtime";
+import { errText } from "../redact";
 
 /** Appends a candidate atomically (jsonb concatenation), so two writers never lose each other's. */
 export async function addCandidate(db: Db, id: string, c: ReplyCandidate): Promise<void> {
@@ -44,7 +45,7 @@ export async function relayReply(
   try {
     receipt = await p.send("replyBySig", [id, replyHash, signature]);
   } catch (e) {
-    console.error(`[reply ${id}] relay failed:`, (e as Error).message);
+    console.error(`[reply ${id}] relay failed:`, errText(e));
     throw new ApiError(409, "relay_reverted", "the reply was not sent: the knock is no longer held, or its window closed");
   }
   const ev = p.repliedFrom(receipt);

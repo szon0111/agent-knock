@@ -9,6 +9,7 @@ import { ApiError } from "../errors";
 import { HSP_STATUSES, HspError, deserializePrepared, isQuoteExpired, serializePrepared, type PreparedPayment } from "../hsp/types";
 import type { Runtime } from "../runtime";
 import { bearerToken, newKnockToken, tokenMatches } from "./token";
+import { errText } from "../redact";
 
 export const MIN_REPLY_WINDOW = 60n;
 export const MAX_REPLY_WINDOW = 2_592_000n;
@@ -126,7 +127,7 @@ export class KnockService {
     } catch (e) {
       await transition(this.db, id, ["finalized"], "quoted");
       if (isQuoteExpired(e)) throw KnockService.requoteRequired();
-      console.error(`[knock ${id}] finalize_payment failed:`, (e as Error).message);
+      console.error(`[knock ${id}] finalize_payment failed:`, errText(e));
       throw hspFailure("HSP refused finalize; check the signature, or requote", e);
     }
   }
@@ -233,7 +234,7 @@ export class KnockService {
   /** A3: only a knock that has not yet been finalized can fail here. */
   protected async fail(id: string, reason: string, cause?: unknown) {
     // The reason is a fixed code: the token holder reads it. HSP's own text stays in hsp_events and the log.
-    if (cause) console.error(`[knock ${id}] ${reason}:`, (cause as Error).message);
+    if (cause) console.error(`[knock ${id}] ${reason}:`, errText(cause));
     await transition(this.db, id, ["created", "quoted"], "failed", { statusReason: reason });
   }
 

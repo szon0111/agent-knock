@@ -32,8 +32,9 @@ export function mountOwnerRoutes(app: Hono, rt: Runtime): void {
   app.use("/owners/*", guard);
   app.use("/inbox", guard);
   app.use("/inbox/*", guard);
-  app.post("/owners/terms", async (c) => c.json(await owners.setTerms(await auth.owner(c), await jsonBody(c))));
-  app.post("/owners/delegate", async (c) => c.json(await owners.setDelegate(await auth.owner(c), await jsonBody(c))));
+  const ip = (c: Context) => c.req.header("fly-client-ip") ?? "local";
+  app.post("/owners/terms", async (c) => c.json(await owners.setTerms(await auth.owner(c), await jsonBody(c), ip(c))));
+  app.post("/owners/delegate", async (c) => c.json(await owners.setDelegate(await auth.owner(c), await jsonBody(c), ip(c))));
   app.put("/inbox/note", async (c) => c.json(await owners.setNote(await auth.owner(c), await jsonBody(c))));
   app.get("/inbox", async (c) => c.json(await owners.inbox(await auth.owner(c))));
   app.post("/knocks/:id/reply", guard, async (c) => c.json(await owners.reply(await auth.owner(c), c.req.param("id"), await jsonBody(c))));

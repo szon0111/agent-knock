@@ -8,6 +8,7 @@ import {
   HspError, type CallCtx, type ChainConfig, type CreateOrderInput, type FinalizedPayment, type HspClient,
   type Order, type PaymentQuery, type PreparedPayment,
 } from "./types";
+import { errText } from "../redact";
 
 type Raw = Record<string, unknown>;
 
@@ -73,7 +74,7 @@ export class McpHspClient implements HspClient {
         knockId: ctx?.knockId ?? null, tool, request: jsonSafe(request), response: jsonSafe(response), error,
       });
     } catch (e) {
-      console.error("[hsp] could not log event:", (e as Error).message);
+      console.error("[hsp] could not log event:", errText(e));
     }
   }
 

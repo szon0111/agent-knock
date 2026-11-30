@@ -1,5 +1,6 @@
 import { and, eq, gt, sql } from "drizzle-orm";
-import { getAddress, keccak256, recoverTypedDataAddress, toBytes, zeroAddress, type Address, type Hex, type TransactionReceipt } from "viem";
+import { getAddress, keccak256, recoverTypedDataAddress, toBytes, zeroAddress, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
+import type { TxQueue } from "../chain";
 import { knockBondDomain, knockBondTypes } from "@agent-knock/shared";
 import { inboxes, knocks, relays, type Knock } from "../db/schema";
 import { transition } from "../db/transition";
@@ -9,6 +10,7 @@ import { KnockService } from "../knocks/service";
 import type { Runtime } from "../runtime";
 import { delegateAccount } from "./delegate";
 import { boolField, nowSec, sigField, textField, uintIn } from "./input";
+import { errText } from "../redact";
 
 export const MIN_REPLY_WINDOW = 60n;
 export const MAX_REPLY_WINDOW = 2_592_000n;
@@ -41,17 +43,44 @@ export class OwnerService {
     try {
       return await send();
     } catch (e) {
-      console.error("[relay]", (e as Error).message);
+      console.error("[relay]", errText(e));
       throw new ApiError(409, "relay_reverted", "the transaction would revert, so nothing was sent");
     }
   }
 
-  private async checkRelayCap(owner: Address) {
-    const since = new Date(Date.now() - 86_400_000);
-    const [r] = await this.db.select({ n: sql<number>`count(*)::int` }).from(relays)
-      .where(and(eq(relays.owner, owner), gt(relays.createdAt, since)));
-    if (r!.n >= this.rt.config.relayPerOwnerPerDay) {
+  /**
+   * Gas-drain caps for owner-initiated terms/delegate relays: per owner per day,
+   * across all owners per hour, and per client IP per hour (anyone can make new
+   * wallets and sign in).
+   */
+  private async checkRelayCap(owner: Address, ip: string) {
+    const count = async (where: ReturnType<typeof and>) => {
+      const [r] = await this.db.select({ n: sql<number>`count(*)::int` }).from(relays).where(where);
+      return r!.n;
+    };
+    const day = new Date(Date.now() - 86_400_000);
+    const hour = new Date(Date.now() - 3_600_000);
+    if ((await count(and(eq(relays.owner, owner), gt(relays.createdAt, day)))) >= this.rt.config.relayPerOwnerPerDay) {
       throw new ApiError(429, "relay_limit", "too many terms or delegate changes today; try again tomorrow");
+    }
+    if ((await count(and(gt(relays.createdAt, hour)))) >= this.rt.config.relayGlobalPerHour) {
+      throw new ApiError(429, "relay_rate_limited", "too many changes on this server in the last hour; try again later");
+    }
+    if ((await count(and(eq(relays.ip, ip), gt(relays.createdAt, hour)))) >= this.rt.config.relayIpPerHour) {
+      throw new ApiError(429, "relay_rate_limited", "too many changes from your network in the last hour; try again later");
+    }
+  }
+
+  /**
+   * Balance floor for owner-initiated relays only. The server's own jobs (open,
+   * refundShort, expire, the agent's reply) never check it: they protect senders' money.
+   */
+  protected async relayerFloor(chain: { pub: PublicClient; queue: TxQueue | null; chainId: number }) {
+    if (!chain.queue) return;
+    const bal = await chain.pub.getBalance({ address: chain.queue.account.address });
+    if (bal < this.rt.config.relayerMinBalanceWei) {
+      console.error(`[relay] relayer balance ${bal} wei on chain ${chain.chainId} is below the floor; owner relays refused`);
+      throw new ApiError(503, "relayer_low_balance", "the server cannot relay right now; try again later");
     }
   }
 
@@ -61,7 +90,7 @@ export class OwnerService {
     return d;
   }
 
-  async setTerms(owner: Address, b: Record<string, unknown>) {
+  async setTerms(owner: Address, b: Record<string, unknown>, ip: string) {
     const { terms } = this.rt.readyParts();
     const amountUsd = uintIn(b.amountUsd, 1n, UINT64_MAX, "amountUsd");
     const replyWindow = uintIn(b.replyWindow, MIN_REPLY_WINDOW, MAX_REPLY_WINDOW, "replyWindow");
@@ -74,13 +103,14 @@ export class OwnerService {
       message: { owner, amountUsd, replyWindow, active, nonce, deadline }, signature,
     });
     if (signer !== owner) throw new ApiError(401, "bad_signature", "the signature does not match");
-    await this.checkRelayCap(owner);
+    await this.checkRelayCap(owner, ip);
+    await this.relayerFloor(terms);
     const receipt = await this.relay(() => terms.send("setTermsBySig", [owner, amountUsd, replyWindow, active, deadline, signature]));
-    await this.db.insert(relays).values({ owner, kind: "terms", txHash: receipt.transactionHash });
+    await this.db.insert(relays).values({ owner, kind: "terms", txHash: receipt.transactionHash, ip });
     return { txHash: receipt.transactionHash };
   }
 
-  async setDelegate(owner: Address, b: Record<string, unknown>) {
+  async setDelegate(owner: Address, b: Record<string, unknown>, ip: string) {
     const { payment } = this.rt.readyParts();
     const derived = delegateAccount(this.master(), owner).address;
     const on = boolField(b.on, "on");
@@ -93,9 +123,10 @@ export class OwnerService {
       message: { owner, delegate, nonce, deadline }, signature,
     });
     if (signer !== owner) throw new ApiError(401, "bad_signature", "the signature does not match");
-    await this.checkRelayCap(owner);
+    await this.checkRelayCap(owner, ip);
+    await this.relayerFloor(payment);
     const receipt = await this.relay(() => payment.send("setDelegateBySig", [owner, delegate, deadline, signature]));
-    await this.db.insert(relays).values({ owner, kind: "delegate", txHash: receipt.transactionHash });
+    await this.db.insert(relays).values({ owner, kind: "delegate", txHash: receipt.transactionHash, ip });
     await this.db.insert(inboxes).values({ owner, delegateAddress: derived, delegateOn: on })
       .onConflictDoUpdate({ target: inboxes.owner, set: { delegateAddress: derived, delegateOn: on } });
     return { txHash: receipt.transactionHash, delegate };
@@ -117,7 +148,7 @@ export class OwnerService {
       try {
         delegateOn = (await this.rt.readyParts().payment.delegateOf(owner)) === derived;
       } catch (e) {
-        console.error("[inbox] chain read failed:", (e as Error).message);
+        console.error("[inbox] chain read failed:", errText(e));
       }
     }
     // Exact shape the web app reads (Plan 3W, web/src/api/types.ts). The web reads nonces from the chain itself.
@@ -153,6 +184,7 @@ export class OwnerService {
     });
     if (signer !== owner) throw new ApiError(401, "bad_signature", "the signature does not match this text");
     await liveWindow(this.rt, row.id);
+    await this.relayerFloor(payment);
     return relayReply(this.rt, row.id, text, replyHash, signature, "owner");
   }
 
@@ -170,6 +202,7 @@ export class OwnerService {
     }
     if (signer !== owner) throw new ApiError(401, "bad_signature", "the signature does not match");
     await liveWindow(this.rt, row.id);
+    await this.relayerFloor(payment);
     const receipt = await this.relay(() => payment.send("junkBySig", [row.id, signature]));
     await transition(this.db, row.id, ["held"], "junked");
     return { txHash: receipt.transactionHash, state: "junked" as const };

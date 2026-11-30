@@ -8,6 +8,13 @@
       "when": 1796033862978,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796034582859,
+      "tag": "0001_relay_caps",
+      "breakpoints": true
     }
   ]
 }

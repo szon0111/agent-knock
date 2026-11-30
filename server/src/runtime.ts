@@ -8,6 +8,7 @@ import { Jobs } from "./jobs";
 import { Standin } from "./hsp/standin";
 import { hasDurableDb } from "./startup";
 import type { ChainConfig, HspClient } from "./hsp/types";
+import { redact } from "./redact";
 
 /** The only reasons a client ever sees for "not ready". Details stay in the server log. */
 export type NotReadyReason =
@@ -66,7 +67,7 @@ export class Runtime {
    * HSP gateway text) goes to the server log only, never to a client.
    */
   private notReady(reason: NotReadyReason, detail?: string): false {
-    if (detail) console.error(`[runtime] not ready (${reason}): ${detail}`);
+    if (detail) console.error(`[runtime] not ready (${reason}): ${redact(detail)}`);
     this.notReadyReason = reason;
     return false;
   }

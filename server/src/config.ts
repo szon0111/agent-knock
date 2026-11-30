@@ -34,6 +34,12 @@ export interface Config {
   /** HKDF input for the per-inbox delegate keys. At least 32 bytes, 0x-hex. */
   delegateMasterSecret: Hex | null;
   relayPerOwnerPerDay: number;
+  /** Owner-initiated terms/delegate relays across all owners per hour (gas-drain cap). */
+  relayGlobalPerHour: number;
+  /** Owner-initiated terms/delegate relays from one client IP per hour. */
+  relayIpPerHour: number;
+  /** Below this native balance, owner-initiated relays are refused. Jobs are never refused. */
+  relayerMinBalanceWei: bigint;
   agentModel: string;
   /** True when ANTHROPIC_API_KEY is set. The key itself is read by the SDK, never stored here. */
   agentEnabled: boolean;
@@ -42,6 +48,11 @@ export interface Config {
 }
 
 type Env = Record<string, string | undefined>;
+
+function weiValue(v: string): bigint {
+  if (!/^\d{1,78}$/.test(v)) throw new ConfigError("RELAYER_MIN_BALANCE_WEI must be a whole number of wei");
+  return BigInt(v);
+}
 
 export function loadConfig(env: Env): Config {
   const problems: string[] = [];
@@ -121,6 +132,9 @@ export function loadConfig(env: Env): Config {
     sessionSecret,
     delegateMasterSecret: master as Hex | null,
     relayPerOwnerPerDay: num("RELAY_PER_OWNER_PER_DAY", 5),
+    relayGlobalPerHour: num("RELAY_GLOBAL_PER_HOUR", 60),
+    relayIpPerHour: num("RELAY_IP_PER_HOUR", 10),
+    relayerMinBalanceWei: env.RELAYER_MIN_BALANCE_WEI ? weiValue(env.RELAYER_MIN_BALANCE_WEI) : 20_000_000_000_000_000n,
     agentModel: env.AGENT_MODEL || "claude-opus-5-5",
     agentEnabled: !!env.ANTHROPIC_API_KEY,
     agentTimeoutMs: num("AGENT_TIMEOUT_MS", 60_000),

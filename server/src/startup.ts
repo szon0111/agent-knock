@@ -3,6 +3,7 @@ import { createApp } from "./app";
 import type { Config } from "./config";
 import type { Fetcher } from "./ip";
 import type { Runtime } from "./runtime";
+import { errText } from "./redact";
 
 /**
  * Neon through DATABASE_URL. PGlite needs about 1.1 GB of memory (measured
@@ -47,7 +48,7 @@ export function bootServer(deps: { create: () => Promise<Runtime>; retryMs?: num
       app = createApp({ runtime: rt, fetcher: deps.fetcher });
       console.log("[startup] runtime started");
     } catch (e) {
-      console.error(`[startup] runtime failed, retrying in ${retryMs} ms: ${(e as Error).message}`);
+      console.error(`[startup] runtime failed, retrying in ${retryMs} ms: ${errText(e)}`);
       app = createApp({ startupReason: "database_unavailable", fetcher: deps.fetcher });
       if (!stopped) timer = setTimeout(() => void attempt(), retryMs);
     }

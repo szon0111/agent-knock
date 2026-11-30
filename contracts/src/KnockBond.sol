@@ -179,7 +179,62 @@ contract KnockBond is EIP712, ReentrancyGuard {
         emit Rescued(knockId, sent);
     }
 
+    // ---------- outcomes ----------
+
+    function reply(bytes32 knockId, bytes32 replyHash) external nonReentrant {
+        Knock storage k = _live(knockId);
+        _requireReplier(k.owner, msg.sender);
+        _refund(knockId, k, replyHash, msg.sender);
+    }
+
+    function replyBySig(bytes32 knockId, bytes32 replyHash, bytes calldata signature) external nonReentrant {
+        Knock storage k = _live(knockId);
+        bytes32 structHash = keccak256(abi.encode(REPLY_TYPEHASH, knockId, replyHash));
+        address signer = ECDSA.recover(_hashTypedDataV4(structHash), signature);
+        _requireReplier(k.owner, signer);
+        _refund(knockId, k, replyHash, signer);
+    }
+
+    function junkBySig(bytes32 knockId, bytes calldata signature) external nonReentrant {
+        Knock storage k = _live(knockId);
+        bytes32 structHash = keccak256(abi.encode(JUNK_TYPEHASH, knockId));
+        if (ECDSA.recover(_hashTypedDataV4(structHash), signature) != k.owner) revert NotAuthorized();
+        k.state = State.Forfeited;
+        _records[k.payer].junked++;
+        IERC20(k.token).safeTransfer(k.owner, k.amount);
+        emit Junked(knockId);
+    }
+
+    function expire(bytes32 knockId) external nonReentrant {
+        Knock storage k = knocks[knockId];
+        if (k.state != State.Held) revert BadState();
+        if (block.timestamp <= k.replyBy) revert TooEarly();
+        k.state = State.Refunded;
+        _records[k.payer].expired++;
+        IERC20(k.token).safeTransfer(k.payer, k.amount);
+        emit Expired(knockId);
+    }
+
     // ---------- internal ----------
+
+    function _live(bytes32 knockId) internal view returns (Knock storage k) {
+        k = knocks[knockId];
+        if (k.state != State.Held) revert BadState();
+        if (block.timestamp > k.replyBy) revert WindowClosed();
+    }
+
+    function _requireReplier(address owner, address who) internal view {
+        if (who == owner) return;
+        address d = delegateOf[owner];
+        if (d == address(0) || who != d) revert NotAuthorized();
+    }
+
+    function _refund(bytes32 knockId, Knock storage k, bytes32 replyHash, address by) internal {
+        k.state = State.Refunded;
+        _records[k.payer].replied++;
+        IERC20(k.token).safeTransfer(k.payer, k.amount);
+        emit Replied(knockId, replyHash, by);
+    }
 
     function _checkParams(address owner, address payer, uint256 amount) internal pure {
         if (owner == address(0) || payer == address(0)) revert ZeroAddress();

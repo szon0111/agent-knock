@@ -79,7 +79,57 @@ contract KnockBond is EIP712, ReentrancyGuard {
         return _hashTypedDataV4(structHash);
     }
 
+    function termsOf(address owner) external view returns (uint64 amountUsd, uint64 replyWindow, bool active) {
+        Terms memory t = _terms[owner];
+        return (t.amountUsd, t.replyWindow, t.active);
+    }
+
+    // ---------- terms and delegates ----------
+
+    function setTerms(uint64 amountUsd, uint64 replyWindow, bool active) external {
+        _setTerms(msg.sender, amountUsd, replyWindow, active);
+    }
+
+    function setDelegate(address delegate) external {
+        _setDelegate(msg.sender, delegate);
+    }
+
+    function setTermsBySig(
+        address owner,
+        uint64 amountUsd,
+        uint64 replyWindow,
+        bool active,
+        uint256 deadline,
+        bytes calldata signature
+    ) external {
+        if (block.timestamp > deadline) revert SignatureExpired();
+        bytes32 structHash =
+            keccak256(abi.encode(SET_TERMS_TYPEHASH, owner, amountUsd, replyWindow, active, nonces[owner], deadline));
+        if (ECDSA.recover(_hashTypedDataV4(structHash), signature) != owner) revert BadSignature();
+        nonces[owner]++;
+        _setTerms(owner, amountUsd, replyWindow, active);
+    }
+
+    function setDelegateBySig(address owner, address delegate, uint256 deadline, bytes calldata signature) external {
+        if (block.timestamp > deadline) revert SignatureExpired();
+        bytes32 structHash = keccak256(abi.encode(SET_DELEGATE_TYPEHASH, owner, delegate, nonces[owner], deadline));
+        if (ECDSA.recover(_hashTypedDataV4(structHash), signature) != owner) revert BadSignature();
+        nonces[owner]++;
+        _setDelegate(owner, delegate);
+    }
+
     // ---------- internal ----------
+
+    function _setTerms(address owner, uint64 amountUsd, uint64 replyWindow, bool active) internal {
+        if (amountUsd == 0) revert ZeroAmount();
+        _terms[owner] = Terms(amountUsd, replyWindow, active);
+        emit TermsSet(owner, amountUsd, replyWindow, active);
+    }
+
+    function _setDelegate(address owner, address delegate) internal {
+        delegateOf[owner] = delegate;
+        emit DelegateSet(owner, delegate);
+    }
 
     function _vault(bytes32 knockId) internal returns (Vault) {
         address a = depositAddress(knockId);

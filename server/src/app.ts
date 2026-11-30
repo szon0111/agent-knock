@@ -10,7 +10,7 @@ export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime } = {}): 
   const rt = deps.runtime;
 
   app.onError((e, c) => {
-    if (e instanceof ApiError) return c.json({ error: e.code, message: e.message }, e.status as 400);
+    if (e instanceof ApiError) return c.json({ error: e.code, message: e.message, ...e.extra }, e.status as 400);
     console.error("[api]", e);
     return c.json({ error: "internal", message: "internal error" }, 500);
   });

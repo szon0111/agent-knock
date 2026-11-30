@@ -37,6 +37,7 @@ test("HSP error text never reaches a knock response or its statusReason", async 
     const failed = await startKnock(h, "one", "203.0.113.50");
     expect(failed.res.status).toBe(502);
     expect(leaks(JSON.stringify(failed.body))).toBe(false);
+    expect(failed.body).toMatchObject({ error: "hsp_error", code: 50300 });
     const row = (await h.db.query.knocks.findMany()).find((k) => k.message === "one")!;
     expect(row.statusReason).toBe("create_order_failed");
 
@@ -44,7 +45,9 @@ test("HSP error text never reaches a knock response or its statusReason", async 
     h.standin.failNext("finalize_payment", 50000, SECRET);
     const fin = await h.request(`/knocks/${k.knockId}/finalize`, json({ signature: await signQuote(h, k) }, bearer(k.knockToken)));
     expect(fin.status).toBe(502);
-    expect(leaks(await fin.text())).toBe(false);
+    const finText = await fin.text();
+    expect(leaks(finText)).toBe(false);
+    expect(JSON.parse(finText)).toMatchObject({ error: "hsp_error", code: 50000 });
   } finally {
     await h.stop();
   }

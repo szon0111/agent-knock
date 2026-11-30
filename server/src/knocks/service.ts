@@ -13,6 +13,15 @@ import { bearerToken, newKnockToken, tokenMatches } from "./token";
 export const MIN_REPLY_WINDOW = 60n;
 export const MAX_REPLY_WINDOW = 2_592_000n;
 
+/** A 502 with a fixed message and, for an HSP answer, its numeric code. HSP's text stays in hsp_events and the log. */
+function hspFailure(message: string, e: unknown): ApiError {
+  const code = e instanceof HspError ? e.code : null;
+  return new ApiError(502, "hsp_error", message, code === null ? {} : { code });
+}
+
+/** States in which the sender submitted a payment. */
+const PAID_STATES: KnockState[] = ["submitted", "held", "replied", "junked", "expired", "refunded_short"];
+
 export function parseAddress(v: unknown, field: string): Address {
   if (typeof v !== "string" || !isAddress(v, { strict: false })) {
     throw new ApiError(400, `invalid_${field}`, `${field} must be an address`);
@@ -83,7 +92,7 @@ export class KnockService {
       await this.db.update(knocks).set({ flowId: order.flowId, paymentRequestId: order.paymentRequestId }).where(eq(knocks.id, knockId));
     } catch (e) {
       await this.fail(knockId, "create_order_failed", e);
-      throw new ApiError(502, "hsp_error", "HSP did not create the order; start a new knock");
+      throw hspFailure("HSP did not create the order; start a new knock", e);
     }
 
     const row = await this.quote(knockId, flowId, payer, amount, ["created"]);
@@ -118,7 +127,7 @@ export class KnockService {
       await transition(this.db, id, ["finalized"], "quoted");
       if (isQuoteExpired(e)) throw KnockService.requoteRequired();
       console.error(`[knock ${id}] finalize_payment failed:`, (e as Error).message);
-      throw new ApiError(502, "hsp_error", "HSP refused finalize; check the signature, or requote");
+      throw hspFailure("HSP refused finalize; check the signature, or requote", e);
     }
   }
 
@@ -192,7 +201,7 @@ export class KnockService {
       p = await this.rt.hsp.preparePayment({ flowId, payer, protocol: cc.protocol }, { knockId: id });
     } catch (e) {
       await this.fail(id, "prepare_payment_failed", e);
-      throw new ApiError(502, "hsp_error", "HSP did not prepare the payment; start a new knock");
+      throw hspFailure("HSP did not prepare the payment; start a new knock", e);
     }
     if (p.tokenTotalRaw < amount) {
       await this.fail(id, "quote_below_floor", new Error(`HSP quoted ${p.tokenTotalRaw}, below the deposit floor ${amount}`));
@@ -230,7 +239,9 @@ export class KnockService {
     if ((await count(eq(knocks.ip, ip))) >= this.rt.config.rateIpPerHour) {
       throw new ApiError(429, "rate_limited", "too many knocks from this address; try again later");
     }
-    if ((await count(eq(knocks.owner, owner))) >= this.rt.config.rateInboxPerHour) {
+    // Only knocks whose sender submitted a payment count toward the inbox limit, so unpaid
+    // knocks (which cost nothing) cannot lock an inbox (amends spec 3.10). The IP limit counts every row.
+    if ((await count(and(eq(knocks.owner, owner), inArray(knocks.state, PAID_STATES))!)) >= this.rt.config.rateInboxPerHour) {
       throw new ApiError(429, "rate_limited", "this inbox has had too many knocks; try again later");
     }
   }

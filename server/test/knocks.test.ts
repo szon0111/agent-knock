@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "
 import { createPublicClient, http } from "viem";
 import { foundry } from "viem/chains";
 import { knockBondAbi, knockIdOf, messageHash } from "@agent-knock/shared";
+import { eq } from "drizzle-orm";
+import { knocks } from "../src/db/schema";
 import { KnockService } from "../src/knocks/service";
 import { bearer, harness, json, knockRow, startKnock, type Harness } from "./harness";
 
@@ -122,7 +124,30 @@ test("rate limits per IP and per inbox", async () => {
     const third = await startKnock(h, "3", "192.0.2.1");
     expect(third.res.status).toBe(429);
     expect((await startKnock(h, "4", "192.0.2.2")).res.status).toBe(201);
-    expect((await startKnock(h, "5", "192.0.2.3")).res.status).toBe(429); // inbox limit 3
+  } finally {
+    await h.stop();
+  }
+});
+
+test("unpaid knocks do not count toward the inbox limit; submitted and later ones do", async () => {
+  const h = await harness({ env: { RATE_IP_PER_HOUR: "1", RATE_INBOX_PER_HOUR: "6" } });
+  try {
+    const ids: string[] = [];
+    for (let i = 1; i <= 6; i++) {
+      const k = await startKnock(h, `unpaid ${i}`, `192.0.2.${10 + i}`);
+      expect(k.res.status).toBe(201);
+      ids.push(k.body.knockId);
+    }
+    // 6 unpaid knocks (quoted) for one inbox: a 7th sender is still accepted.
+    const seventh = await startKnock(h, "seventh", "192.0.2.17");
+    expect(seventh.res.status).toBe(201);
+    // Now 6 of them paid (submitted or later): the next knock is refused.
+    const paidStates = ["submitted", "held", "replied", "junked", "expired", "refunded_short"] as const;
+    for (const [i, id] of ids.entries()) {
+      await h.db.update(knocks).set({ state: paidStates[i]! }).where(eq(knocks.id, id));
+    }
+    const eighth = await startKnock(h, "eighth", "192.0.2.18");
+    expect(eighth.res.status).toBe(429);
   } finally {
     await h.stop();
   }

@@ -1,5 +1,5 @@
 import type { Address } from "viem";
-import { faceAmount, messageHash, paymentTarget } from "@agent-knock/shared";
+import { PERMIT2_ADDRESS, faceAmount, messageHash, paymentTarget } from "@agent-knock/shared";
 import type { ChainReader } from "./chain";
 import type { StartKnockResponse } from "./client";
 
@@ -8,6 +8,11 @@ export interface Pinned {
   chainId: number;
   /** The payment token, pinned from the README (PAYMENT_TOKEN_ADDRESS). */
   token: Address;
+  /**
+   * HSP's Permit2 spender (PERMIT2_SPENDER), pinned from the README. Required for a Permit2 quote
+   * (amendment D1): Permit2 does not enforce witness.to, so the spender decides where the tokens go.
+   */
+  permit2Spender?: Address;
 }
 
 /** Default quote cap: refuse a total more than 10% above the deposit (A1). */
@@ -74,9 +79,25 @@ export async function checkStart(
     return fail("eip712_type", (e as Error).message);
   }
   if (!same(t.to, dep)) fail("eip712_recipient", `the signature would pay ${t.to}, not the deposit address ${dep}`);
-  if (t.from === null || !same(t.from, x.payer)) fail("eip712_payer", `the signature would pay from ${t.from}, not ${x.payer}`);
+  if (t.from !== null && !same(t.from, x.payer)) fail("eip712_payer", `the signature would pay from ${t.from}, not ${x.payer}`);
   if (!same(t.token, r.token)) fail("eip712_token", `the signature is for token ${t.token}, not ${r.token}`);
   if (t.value !== BigInt(r.tokenTotalRaw)) fail("eip712_value", `the signature is for ${t.value}; the quote is ${r.tokenTotalRaw}`);
+  if (t.kind === "permit2") {
+    if (!x.pinned.permit2Spender) {
+      fail("permit2_spender_unpinned", `no Permit2 spender is pinned (PERMIT2_SPENDER from the README); the quote names ${t.spender}, and an unpinned spender could pull the funds anywhere`);
+    }
+    if (!same(t.spender ?? "", x.pinned.permit2Spender!)) {
+      fail("permit2_spender", `the Permit2 spender is ${t.spender}; pinned is ${x.pinned.permit2Spender}`);
+    }
+    if (!same(t.verifyingContract, PERMIT2_ADDRESS)) {
+      fail("permit2_domain", `the signature names ${t.verifyingContract} as Permit2, not the canonical ${PERMIT2_ADDRESS}`);
+    }
+    if (!(await x.chain.hasCode(PERMIT2_ADDRESS))) fail("permit2_missing", `Permit2 has no code at ${PERMIT2_ADDRESS} on the pinned chain`);
+    const allowed = await x.chain.allowance(t.token, x.payer, PERMIT2_ADDRESS);
+    if (allowed < BigInt(r.tokenTotalRaw)) {
+      fail("permit2_not_approved", `approve Permit2 (${PERMIT2_ADDRESS}) for at least ${r.tokenTotalRaw} of token ${t.token} first`);
+    }
+  }
   // An authorization must not outlive its quote: on a requote the old one could otherwise still be
   // submitted next to the new one, and the sender would pay twice (amends spec 5.1).
   const nowS = BigInt(Math.floor((x.now ?? Date.now)() / 1000));

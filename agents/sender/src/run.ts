@@ -45,10 +45,13 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
 
   const now = o.now ?? Date.now;
   const sleep = o.sleep ?? ((ms: number) => Bun.sleep(ms));
-  let previous: { validBefore: bigint; nonce: Hex; token: Address } | null = null;
+  let previous: { kind: "eip3009" | "permit2"; validBefore: bigint; nonce: Hex; token: Address } | null = null;
 
-  const stopIfUsed = async (p: { nonce: Hex; token: Address }) => {
-    if ((await o.chain.authorizationUsed(p.token, o.account.address, p.nonce)) === true) {
+  const stopIfUsed = async (p: { kind: "eip3009" | "permit2"; nonce: Hex; token: Address }) => {
+    const used = p.kind === "permit2"
+      ? await o.chain.permit2NonceUsed(o.account.address, BigInt(p.nonce))
+      : await o.chain.authorizationUsed(p.token, o.account.address, p.nonce);
+    if (used === true) {
       throw new SenderCheckError("previous_authorization_used", "the previous payment authorization was already used; not signing again");
     }
   };
@@ -58,7 +61,7 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
    * the pinned chain's latest block is more than 60 s past the old validBefore (bounded by the timeout).
    * If the token shows the old authorization as used, the first payment went through: stop.
    */
-  const waitForLapse = async (p: { validBefore: bigint; nonce: Hex; token: Address }) => {
+  const waitForLapse = async (p: { kind: "eip3009" | "permit2"; validBefore: bigint; nonce: Hex; token: Address }) => {
     await stopIfUsed(p);
     const deadline = now() + (o.prevAuthTimeoutMs ?? 15 * 60_000);
     while ((await o.chain.blockTime()) <= p.validBefore + LAPSE_MARGIN_S) {
@@ -80,12 +83,13 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
     log(`checked: deposit address ${r.depositAddress} matches the pinned contract for inbox ${r.owner}`);
     const [decimals, symbol] = await Promise.all([o.chain.decimals(r.token), o.chain.symbol(r.token)]);
     const amount = `${formatUnits(BigInt(r.tokenTotalRaw), decimals)} ${symbol} (${r.tokenTotalRaw} raw units of token ${r.token})`;
-    const what = `${amount} from ${r.payer} to deposit address ${r.depositAddress} (inbox ${r.owner})`;
+    const target = paymentTarget(r.eip712);
+    const via = target.kind === "permit2" ? ` via Permit2 spender ${target.spender}` : "";
+    const what = `${amount} from ${r.payer} to deposit address ${r.depositAddress} (inbox ${r.owner})${via}`;
     const ask = `${previous !== null ? `${REPLACES} ` : ""}Sign a payment of ${what}?`;
     if (!(await o.prompt(ask))) throw new SenderStopped("you declined to sign");
     const signature = await o.account.signTypedData(hydrateTypedData(r.eip712) as never);
-    const signed = paymentTarget(r.eip712);
-    previous = { validBefore: signed.validBefore, nonce: signed.nonce, token: signed.token };
+    previous = { kind: target.kind, validBefore: target.validBefore, nonce: target.nonce, token: target.token };
     try {
       await o.client.finalize(knockId, token, signature);
       if (!(await o.prompt(`Submit the signed payment of ${what}?`))) throw new SenderStopped("you declined to submit");

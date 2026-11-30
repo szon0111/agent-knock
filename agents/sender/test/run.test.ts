@@ -5,7 +5,7 @@ import { SenderCheckError } from "../src/checks";
 import type { KnockClient, KnockStatus, StartKnockResponse } from "../src/client";
 import { SenderStopped, runKnock } from "../src/run";
 import { KnockApiError } from "../src/client";
-import { MESSAGE, owner, payer, stranger, transferJson, validResponse } from "./fixtures";
+import { HSP_SPENDER, MESSAGE, owner, payer, permit2Json, stranger, transferJson, validResponse } from "./fixtures";
 
 setDefaultTimeout(30_000);
 
@@ -107,17 +107,19 @@ class RequoteClient extends FakeClient {
   override async requote() { this.calls.push("requote"); this.chainAtRequote.push(this.chainT.t); return this.second; }
 }
 
-function requoteSetup(secondEndsAfterS: number, o: { chainLagS?: number; used?: boolean } = {}) {
+function requoteSetup(secondEndsAfterS: number, o: { chainLagS?: number; used?: boolean; permit2?: boolean } = {}) {
   const clock = { t: Date.now() };
   // Block time: starts chainLagS behind the local clock and advances with it.
   const chainT = { t: Math.floor(clock.t / 1000) - (o.chainLagS ?? 0) };
   const v = validResponse(fx);
   const firstEnd = Math.floor(clock.t / 1000) + 300;
-  const first = { ...v, eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, firstEnd) };
+  const first = { ...v, eip712: o.permit2 ? permit2Json(v.depositAddress, "1000000", fx.token, firstEnd, 3n) : transferJson(payer.address, v.depositAddress, "1000000", fx.token, firstEnd) };
   const secondEnd = Math.floor(clock.t / 1000) + secondEndsAfterS + (o.chainLagS ?? 0);
   const second = {
     ...v, quoteExpiresAt: new Date(secondEnd * 1000).toISOString(),
-    eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, secondEnd, `0x${"44".repeat(32)}`),
+    eip712: o.permit2
+      ? permit2Json(v.depositAddress, "1000000", fx.token, secondEnd, 4n)
+      : transferJson(payer.address, v.depositAddress, "1000000", fx.token, secondEnd, `0x${"44".repeat(32)}`),
   };
   const client = new RequoteClient(first, second, clock, chainT);
   const usedQueries: string[] = [];
@@ -129,9 +131,12 @@ function requoteSetup(secondEndsAfterS: number, o: { chainLagS?: number; used?: 
     symbol: (t) => reader.symbol(t),
     blockTime: async () => BigInt(chainT.t),
     authorizationUsed: async (_t, _a, nonce) => { usedQueries.push(nonce); return o.used ?? false; },
+    hasCode: async () => true,
+    allowance: async () => 10n ** 30n,
+    permit2NonceUsed: async (_owner, nonce) => { usedQueries.push(`permit2:${nonce}`); return o.used ?? false; },
   };
   const opts = (prompts: string[], extra: Record<string, unknown> = {}) => ({
-    client, chain, account: payer, pinned: { contract: fx.bond, chainId: 31337, token: fx.token }, owner: owner.address,
+    client, chain, account: payer, pinned: { contract: fx.bond, chainId: 31337, token: fx.token, permit2Spender: HSP_SPENDER }, owner: owner.address,
     message: MESSAGE, prompt: async (q: string) => { prompts.push(q); return true; }, log: () => {}, pollMs: 1,
     now: () => clock.t, sleep: async (ms: number) => { clock.t += ms; chainT.t += Math.floor(ms / 1000); }, ...extra,
   });
@@ -184,4 +189,21 @@ test("if the old authorization was already used, the sender stops and does not s
   expect(usedQueries).toEqual([`0x${"33".repeat(32)}`]);
   expect(client.calls).toEqual(["start", "finalize"]); // stops before requoting: the first payment went through
   expect(prompts).toHaveLength(1);
+});
+
+test("Permit2: after a requote the sender waits for the old deadline to lapse, then asks again and signs", async () => {
+  const { client, firstEnd, opts, usedQueries } = requoteSetup(600, { permit2: true });
+  const prompts: string[] = [];
+  const r = await runKnock(opts(prompts));
+  expect(r.status.state).toBe("held");
+  expect(client.chainAtRequote[0]!).toBeGreaterThan(firstEnd + 60);
+  expect(usedQueries).toContain("permit2:3");
+  expect(prompts[0]).toContain("Permit2 spender");
+});
+
+test("Permit2: if the old nonce was used, the sender stops before requoting", async () => {
+  const { client, opts } = requoteSetup(600, { permit2: true, used: true });
+  const err = await runKnock(opts([])).catch((e) => e);
+  expect((err as SenderCheckError).check).toBe("previous_authorization_used");
+  expect(client.calls).toEqual(["start", "finalize"]);
 });

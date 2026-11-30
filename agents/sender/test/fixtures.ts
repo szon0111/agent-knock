@@ -1,6 +1,6 @@
 import type { Address, Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { depositAddress, knockIdOf, messageHash, type TypedDataJson } from "@agent-knock/shared";
+import { PERMIT2_ADDRESS, depositAddress, knockIdOf, messageHash, type TypedDataJson } from "@agent-knock/shared";
 import { ANVIL_KEYS, type Fixture } from "@agent-knock/shared/testing";
 import type { StartKnockResponse } from "../src/client";
 
@@ -40,4 +40,31 @@ export function validResponse(f: Fixture, forOwner: Address = owner.address): St
     eip712: transferJson(payer.address, dep, "1000000", f.token), tokenTotalRaw: "1000000",
     quoteExpiresAt: new Date(quoteEnd() * 1000).toISOString(), hspMode: "standin", knockToken: "tok",
   };
+}
+
+/** HSP's Permit2 spender in the fixtures (any fixed address). */
+export const HSP_SPENDER: Address = "0x4020615294c913F045dc10f0a5cdEbd86c280001";
+
+export function permit2Json(
+  to: Address, amount: string, token: Address, deadline: number = quoteEnd(), nonce: bigint = 7n, spender: Address = HSP_SPENDER,
+): TypedDataJson {
+  return {
+    domain: { name: "Permit2", chainId: 31337, verifyingContract: PERMIT2_ADDRESS },
+    types: {
+      PermitWitnessTransferFrom: [
+        { name: "permitted", type: "TokenPermissions" }, { name: "spender", type: "address" },
+        { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" }, { name: "witness", type: "Witness" },
+      ],
+      TokenPermissions: [{ name: "token", type: "address" }, { name: "amount", type: "uint256" }],
+      Witness: [{ name: "to", type: "address" }, { name: "validAfter", type: "uint256" }],
+    },
+    primaryType: "PermitWitnessTransferFrom",
+    message: { permitted: { token, amount }, spender, nonce: nonce.toString(), deadline: String(deadline), witness: { to, validAfter: "0" } },
+  };
+}
+
+/** validResponse, but the payment is Permit2. */
+export function validPermit2Response(f: Fixture): StartKnockResponse {
+  const v = validResponse(f);
+  return { ...v, eip712: permit2Json(v.depositAddress, "1000000", f.token) };
 }

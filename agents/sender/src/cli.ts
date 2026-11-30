@@ -51,6 +51,7 @@ try {
     pinned: {
       contract: reader.contract, chainId: await reader.chainId(),
       token: getAddress(need("PAYMENT_TOKEN_ADDRESS", env.PAYMENT_TOKEN_ADDRESS)),
+      ...(env.PERMIT2_SPENDER ? { permit2Spender: getAddress(env.PERMIT2_SPENDER) } : {}),
     },
     owner: getAddress(need("--owner", values.owner)),
     message: need("--message", values.message),

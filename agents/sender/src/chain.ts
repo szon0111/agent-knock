@@ -1,5 +1,5 @@
 import { createPublicClient, erc20Abi, http, type Address, type Hex, type PublicClient } from "viem";
-import { knockBondAbi, type KnockParams } from "@agent-knock/shared";
+import { knockBondAbi, PERMIT2_ADDRESS, permit2Abi, permit2NonceSlot, type KnockParams } from "@agent-knock/shared";
 
 export interface ChainReader {
   knockIdOf(p: KnockParams): Promise<Hex>;
@@ -11,6 +11,12 @@ export interface ChainReader {
   blockTime(): Promise<bigint>;
   /** EIP-3009 authorizationState(authorizer, nonce): true if used; null if the token does not expose it. */
   authorizationUsed(token: Address, authorizer: Address, nonce: Hex): Promise<boolean | null>;
+  /** True if the address has contract code on the pinned payment chain. */
+  hasCode(address: Address): Promise<boolean>;
+  /** ERC-20 allowance(owner, spender) on the pinned payment chain. */
+  allowance(token: Address, owner: Address, spender: Address): Promise<bigint>;
+  /** Permit2 nonceBitmap bit for this nonce: true if used; null if Permit2 cannot be read. */
+  permit2NonceUsed(owner: Address, nonce: bigint): Promise<boolean | null>;
 }
 
 const AUTHORIZATION_STATE_ABI = [
@@ -76,6 +82,25 @@ export class OnChainReader implements ChainReader {
       });
     } catch {
       return null; // the token has no authorizationState
+    }
+  }
+
+  async hasCode(address: Address): Promise<boolean> {
+    const code = await this.pay.getCode({ address });
+    return !!code && code !== "0x";
+  }
+
+  allowance(token: Address, owner: Address, spender: Address): Promise<bigint> {
+    return this.pay.readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [owner, spender] });
+  }
+
+  async permit2NonceUsed(owner: Address, nonce: bigint): Promise<boolean | null> {
+    const { wordPos, bit } = permit2NonceSlot(nonce);
+    try {
+      const word = await this.pay.readContract({ address: PERMIT2_ADDRESS, abi: permit2Abi, functionName: "nonceBitmap", args: [owner, wordPos] });
+      return ((word >> bit) & 1n) === 1n;
+    } catch {
+      return null;
     }
   }
 }

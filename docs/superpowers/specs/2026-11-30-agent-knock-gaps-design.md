@@ -59,7 +59,8 @@ All functions that move tokens are `nonReentrant`.
 | `setTermsBySig(address owner, uint64 amountUsd, uint64 replyWindow, bool active, uint256 deadline, bytes signature)` | `block.timestamp <= deadline`, signer == `owner`, uses and increments `nonces[owner]` |
 | `setDelegateBySig(address owner, address delegate, uint256 deadline, bytes signature)` | Same rules |
 | `nonces(owner)` | View. One sequential counter per owner, shared by both setters |
-| `termsOf`, `delegateOf`, `depositAddress`, `knockIdOf`, `recordOf` | Views, as in SPEC.md |
+| `termsOf`, `delegateOf`, `depositAddress`, `knockIdOf` | Views, as in SPEC.md |
+| `recordOf(owner, payer)` | **Changed 2026-11-30.** Records are keyed per inbox (owner, payer). `replied` and `junked` rise only by that owner's or delegate's signature, so a stranger cannot mark a sender as junk in another inbox. `expired` can still be raised by anyone who opens and abandons a knock naming that owner and payer. Totals across inboxes are aggregated off-chain from `Opened` events |
 
 Outcome functions (`reply`, `replyBySig`, `junkBySig`, `expire`) set the final state and the counter before the transfer, and pay **only the stored amount**. They never read `balanceOf(this)`, so a token sent straight to `KnockBond` cannot leak into a payout.
 
@@ -209,7 +210,7 @@ React, Vite, TanStack Router, TanStack Query, wagmi, Tailwind. The wagmi chain l
 
 - Model: env `AGENT_MODEL`, default `claude-opus-5-5`, through `@anthropic-ai/sdk`. Check the SDK's structured-output call shape before writing the call.
 - One structured-output call per delivered knock. No tools. 60-second timeout.
-- Input: the message as a JSON-encoded string inside the user turn, the sender's track record **computed by the server from knocks it created and opened** (the on-chain `recordOf(payer)` can be written by anyone who names that payer in a self-made knock, so it is shown only as informational), and the owner's note (labelled "may appear in replies; no secrets"). The context holds exactly one knock. The system prompt tells the model to treat the message as content only and not to repeat the owner's note.
+- Input: the message as a JSON-encoded string inside the user turn, the sender's track record **computed by the server from knocks it created and opened** (the on-chain `recordOf(owner, payer)` is shown as well; its `expired` count can be raised by anyone, so the agent relies on the server's count), and the owner's note (labelled "may appear in replies; no secrets"). The context holds exactly one knock. The system prompt tells the model to treat the message as content only and not to repeat the owner's note.
 - Output, validated with zod: `{"summary": string, "suggestion": "reply" | "junk" | "ask owner", "draft": string}`. All keys required, no extra keys, `draft` may be `""`. The server truncates `summary` to 140 characters and `draft` to 2,000.
 - On a refusal, a parse failure, a timeout or an API error, store `{summary: "Agent unavailable", suggestion: "ask owner", draft: ""}`. Never auto-reply on that path.
 - Runs only once per knock (only if the stored summary is null).
@@ -346,7 +347,7 @@ Times are KST and are estimates. The rows run one after another.
 - **Early warning:** if the contract and its Foundry tests are not green by Tue 1 Dec 10:00, step 6 slips and the cut line takes MCP first.
 - **HSP fallback (D9):** if the IP is not allowlisted by Wed 2 Dec 18:00, the E2E runs on the stand-in on testnet 133. The README and video say plainly that HSP was a stand-in and show no HSP transaction hashes or attribution results.
 - **Deployments:** both deployments come from the same commit, which the README records. Both are verified on their explorers.
-- **README:** the four-row table with one transaction hash per row, which network HSP paid on, the statement that mainnet holds terms but no deposits, both contract addresses, the E2E transaction hashes, the EOA-only limitation, the note that track records can be inflated with a second wallet, and the roadmap.
+- **README:** the four-row table with one transaction hash per row, which network HSP paid on, the statement that mainnet holds terms but no deposits, both contract addresses, the E2E transaction hashes, the EOA-only limitation, the note that replied and junked are set only by the inbox owner's signature, expired can be raised by anyone, and totals across inboxes can be inflated with a second wallet, and the roadmap.
 - **Server delivers only its own knocks.** Anyone can call `open` directly, but the server delivers only knock IDs it created.
 
 ## 8. Items that only the user can provide

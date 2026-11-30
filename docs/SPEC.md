@@ -17,7 +17,7 @@ v0.2 is done when any wallet owner can open an inbox, a sender agent can knock o
 | Owner-signed outcomes | Reply and junk need the owner's wallet signature; the server holds no owner keys | The server can no longer decide who gets a deposit |
 | A receiving agent | The owner's agent summarizes each knock, drafts a reply, and may answer routine knocks itself | Both sides of the payment are now agents, as the track asks |
 | Knock by MCP | Senders can knock through an MCP server as well as HTTPS | Any MCP-capable agent can knock by adding one URL |
-| Sender track record | The contract counts each sender's replied, junked and expired knocks | Owners see who has been worth answering |
+| Sender track record | The contract counts, per inbox, each sender's replied, junked and expired knocks | Owners see who has been worth answering |
 
 **Still out of scope**
 
@@ -92,7 +92,7 @@ An HSP payment is a plain token transfer and carries no note saying which knock 
 | `junkBySig(knockId, signature)` | Anyone | Sends the deposit to `owner`, sets `Forfeited`. Only the owner's signature is accepted |
 | `expire(knockId)` | Anyone, after `replyBy` | Sends the deposit back to `payer`, sets `Refunded` |
 | `rescue(knockId)` | Anyone, after `open` | Sends any tokens that reached the deposit address late back to `payer` |
-| `recordOf(payer)` | Anyone (view) | Counts of this sender's replied, junked and expired knocks |
+| `recordOf(owner, payer)` | Anyone (view) | Counts of this sender's replied, junked and expired knocks in this owner's inbox |
 
 `setTermsBySig` and `setDelegateBySig` let the server relay an owner's setup and pay the network fee, so an owner needs neither HSK nor the payment network's fee token to open an inbox.
 

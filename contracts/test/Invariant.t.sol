@@ -8,7 +8,8 @@ import {MockERC20} from "./mocks/Tokens.sol";
 contract Handler is Test {
     KnockBond public bond;
     MockERC20 public usdc;
-    address public owner = makeAddr("owner");
+    uint256 internal constant OWNER_PK = 0xA11CE;
+    address public owner = vm.addr(OWNER_PK);
     address public payer = makeAddr("payer");
 
     bytes32[] public ids;
@@ -23,7 +24,7 @@ contract Handler is Test {
 
     function openKnock(uint256 amount, uint64 window, uint256 extra) external {
         amount = bound(amount, 1, 1e15);
-        window = uint64(bound(window, 0, 30 days));
+        window = uint64(bound(window, 0, type(uint64).max));
         extra = bound(extra, 0, 1e12);
         bytes32 nonce = bytes32(++_nonce);
         bytes32 id = bond.knockIdOf(owner, payer, address(usdc), amount, window, keccak256("m"), nonce);
@@ -51,6 +52,47 @@ contract Handler is Test {
         if (block.timestamp <= replyBy) vm.warp(uint256(replyBy) + 1);
         bond.expire(id);
         heldSum -= amt;
+    }
+
+    function junkKnock(uint256 i) external {
+        if (ids.length == 0) return;
+        bytes32 id = ids[i % ids.length];
+        (,,, uint256 amt, uint64 replyBy, KnockBond.State s) = bond.knocks(id);
+        if (s != KnockBond.State.Held || block.timestamp > replyBy) return;
+        bytes32 digest = bond.hashTypedData(keccak256(abi.encode(bond.JUNK_TYPEHASH(), id)));
+        (uint8 v, bytes32 r, bytes32 sg) = vm.sign(OWNER_PK, digest);
+        bond.junkBySig(id, abi.encodePacked(r, sg, v));
+        heldSum -= amt;
+    }
+
+    function replyBySigKnock(uint256 i) external {
+        if (ids.length == 0) return;
+        bytes32 id = ids[i % ids.length];
+        (,,, uint256 amt, uint64 replyBy, KnockBond.State s) = bond.knocks(id);
+        if (s != KnockBond.State.Held || block.timestamp > replyBy) return;
+        bytes32 digest = bond.hashTypedData(keccak256(abi.encode(bond.REPLY_TYPEHASH(), id, bytes32(0))));
+        (uint8 v, bytes32 r, bytes32 sg) = vm.sign(OWNER_PK, digest);
+        bond.replyBySig(id, bytes32(0), abi.encodePacked(r, sg, v));
+        heldSum -= amt;
+    }
+
+    /// A short deposit to a fresh knock, refunded. Must not change KnockBond's balance.
+    function shortDeposit(uint256 amount, uint256 paid) external {
+        amount = bound(amount, 2, 1e15);
+        paid = bound(paid, 1, amount - 1);
+        bytes32 nonce = bytes32(++_nonce);
+        bytes32 id = bond.knockIdOf(owner, payer, address(usdc), amount, 60, keccak256("m"), nonce);
+        usdc.mint(bond.depositAddress(id), paid);
+        bond.refundShort(owner, payer, address(usdc), amount, 60, keccak256("m"), nonce);
+    }
+
+    /// A late payment to an opened knock, rescued. Must not change KnockBond's balance.
+    function lateTopUp(uint256 i, uint256 v) external {
+        if (ids.length == 0) return;
+        bytes32 id = ids[i % ids.length];
+        v = bound(v, 1, 1e12);
+        usdc.mint(bond.depositAddress(id), v);
+        bond.rescue(id, address(usdc));
     }
 
     function donate(uint256 v) external {

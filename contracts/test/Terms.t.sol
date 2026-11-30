@@ -116,4 +116,14 @@ contract TermsTest is Base {
         bond.setTermsBySig(owner, 100, 300, true, DEADLINE, "");
         assertEq(bond.nonces(owner), 0);
     }
+
+    function test_setTerms_replyWindowBound() public {
+        vm.startPrank(owner);
+        bond.setTerms(100, 30 days, true);
+        vm.expectRevert(KnockBond.ReplyWindowTooLong.selector);
+        bond.setTerms(100, 30 days + 1, true);
+        vm.expectRevert(KnockBond.ReplyWindowTooLong.selector);
+        bond.setTerms(100, type(uint64).max, true);
+        vm.stopPrank();
+    }
 }

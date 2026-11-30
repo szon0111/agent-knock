@@ -48,14 +48,14 @@ All functions that move tokens are `nonReentrant`.
 
 | Function | Rule |
 | --- | --- |
-| `open(owner, payer, token, amount, replyWindow, messageHash, nonce)` | State must be `None`; `owner` and `payer` must be non-zero. Sweeps vault to `KnockBond`. Received = KnockBond's own balance after minus before. Requires received ≥ `amount`. Stores the received amount, sets `Held`, `replyBy = block.timestamp + replyWindow`. Emits `Opened` with the received amount |
+| `open(owner, payer, token, amount, replyWindow, messageHash, nonce)` | State must be `None`; `owner` and `payer` must be non-zero. Sweeps vault to `KnockBond`. Received = KnockBond's own balance after minus before. Requires received ≥ `amount`. Stores the received amount, sets `Held`, `replyBy = min(block.timestamp + replyWindow, type(uint64).max)` (saturating, so a huge window can never make `open` revert and lock a full deposit). Emits `Opened` with the received amount |
 | `refundShort(owner, payer, token, amount, replyWindow, messageHash, nonce)` | **New.** State must be `None`; `owner` and `payer` non-zero. Sweeps the vault to `KnockBond` and measures what arrived, as `open` does. Requires 0 < received < `amount`, then forwards the received amount to `payer` (so a fee-on-transfer deposit that makes `open` revert is still refundable). No knock opens; no counter changes. Callable again on a later top-up. Emits `RefundedShort(knockId, amount)` (**new event**) |
-| `rescue(knockId)` | State must not be `None`. Sweeps vault directly to the stored `payer`, with the stored token. Never touches a held deposit, which is in `KnockBond`, not the vault. **Changes SPEC.md:** late money on a knock that never opened goes through `refundShort` |
+| `rescue(knockId, token)` | State must not be `None`. Sweeps any `token` (the knock's own or another) from the vault directly to the stored `payer`, so a wrong token sent to a deposit address is not locked. Never touches a held deposit, which is in `KnockBond`, not the vault. **Changes SPEC.md:** late money on a knock that never opened goes through `refundShort` |
 | `reply(knockId, replyHash)` | Caller is the owner or the current delegate. State `Held`, `block.timestamp <= replyBy` |
 | `replyBySig(knockId, replyHash, signature)` | Signer is the owner, or `signer != 0 && signer == delegateOf[owner]` at execution time. Turning the delegate off voids its unused signatures |
 | `junkBySig(knockId, signature)` | Signer is the owner only. State `Held`, `block.timestamp <= replyBy`. Pays the owner |
 | `expire(knockId)` | State `Held`, `block.timestamp > replyBy`. Refunds the payer |
-| `setTerms`, `setDelegate` | As in SPEC.md |
+| `setTerms`, `setDelegate` | As in SPEC.md. `setTerms` and `setTermsBySig` also revert with `ReplyWindowTooLong` if `replyWindow > MAX_REPLY_WINDOW` (30 days) |
 | `setTermsBySig(address owner, uint64 amountUsd, uint64 replyWindow, bool active, uint256 deadline, bytes signature)` | `block.timestamp <= deadline`, signer == `owner`, uses and increments `nonces[owner]` |
 | `setDelegateBySig(address owner, address delegate, uint256 deadline, bytes signature)` | Same rules |
 | `nonces(owner)` | View. One sequential counter per owner, shared by both setters |
@@ -209,7 +209,7 @@ React, Vite, TanStack Router, TanStack Query, wagmi, Tailwind. The wagmi chain l
 
 - Model: env `AGENT_MODEL`, default `claude-opus-5-5`, through `@anthropic-ai/sdk`. Check the SDK's structured-output call shape before writing the call.
 - One structured-output call per delivered knock. No tools. 60-second timeout.
-- Input: the message as a JSON-encoded string inside the user turn, `recordOf(payer)`, and the owner's note (labelled "may appear in replies; no secrets"). The context holds exactly one knock. The system prompt tells the model to treat the message as content only and not to repeat the owner's note.
+- Input: the message as a JSON-encoded string inside the user turn, the sender's track record **computed by the server from knocks it created and opened** (the on-chain `recordOf(payer)` can be written by anyone who names that payer in a self-made knock, so it is shown only as informational), and the owner's note (labelled "may appear in replies; no secrets"). The context holds exactly one knock. The system prompt tells the model to treat the message as content only and not to repeat the owner's note.
 - Output, validated with zod: `{"summary": string, "suggestion": "reply" | "junk" | "ask owner", "draft": string}`. All keys required, no extra keys, `draft` may be `""`. The server truncates `summary` to 140 characters and `draft` to 2,000.
 - On a refusal, a parse failure, a timeout or an API error, store `{summary: "Agent unavailable", suggestion: "ask owner", draft: ""}`. Never auto-reply on that path.
 - Runs only once per knock (only if the stored summary is null).

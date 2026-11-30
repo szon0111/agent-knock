@@ -25,6 +25,8 @@ contract KnockBond is EIP712, ReentrancyGuard {
     bytes32 public constant REPLY_TYPEHASH = keccak256("Reply(bytes32 knockId,bytes32 replyHash)");
     bytes32 public constant JUNK_TYPEHASH = keccak256("Junk(bytes32 knockId)");
 
+    uint64 public constant MAX_REPLY_WINDOW = 30 days;
+
     bytes32 public immutable vaultCodeHash = keccak256(type(Vault).creationCode);
 
     mapping(address => Terms) private _terms;
@@ -53,6 +55,7 @@ contract KnockBond is EIP712, ReentrancyGuard {
     error WindowClosed();
     error TooEarly();
     error NothingToRescue();
+    error ReplyWindowTooLong();
 
     constructor() EIP712("KnockBond", "1") {}
 
@@ -143,7 +146,10 @@ contract KnockBond is EIP712, ReentrancyGuard {
         uint256 received = IERC20(token).balanceOf(address(this)) - before;
         if (received < amount) revert ShortDeposit();
 
-        uint64 replyBy = uint64(block.timestamp) + replyWindow;
+        // Saturate instead of overflowing: an overflow would make open revert forever and
+        // lock a full deposit, because refundShort refuses a full one.
+        uint256 end = block.timestamp + replyWindow;
+        uint64 replyBy = end > type(uint64).max ? type(uint64).max : uint64(end);
         knocks[knockId] = Knock(owner, payer, token, received, replyBy, State.Held);
         emit Opened(knockId, owner, payer, token, received, replyBy);
     }
@@ -171,10 +177,12 @@ contract KnockBond is EIP712, ReentrancyGuard {
         emit RefundedShort(knockId, received);
     }
 
-    function rescue(bytes32 knockId) external nonReentrant {
+    /// Returns any token that reached the deposit address after open, including a token
+    /// other than the knock's own. The held deposit is in KnockBond, not the vault.
+    function rescue(bytes32 knockId, address token) external nonReentrant {
         Knock storage k = knocks[knockId];
         if (k.state == State.None) revert BadState();
-        uint256 sent = _vault(knockId).sweep(IERC20(k.token), k.payer);
+        uint256 sent = _vault(knockId).sweep(IERC20(token), k.payer);
         if (sent == 0) revert NothingToRescue();
         emit Rescued(knockId, sent);
     }
@@ -243,6 +251,7 @@ contract KnockBond is EIP712, ReentrancyGuard {
 
     function _setTerms(address owner, uint64 amountUsd, uint64 replyWindow, bool active) internal {
         if (amountUsd == 0) revert ZeroAmount();
+        if (replyWindow > MAX_REPLY_WINDOW) revert ReplyWindowTooLong();
         _terms[owner] = Terms(amountUsd, replyWindow, active);
         emit TermsSet(owner, amountUsd, replyWindow, active);
     }

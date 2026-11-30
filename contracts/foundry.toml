@@ -13,7 +13,7 @@ runs = 512
 [invariant]
 runs = 128
 depth = 64
-fail_on_revert = false
+fail_on_revert = true
 
 [rpc_endpoints]
 hsk_testnet = "https://testnet.hsk.xyz"

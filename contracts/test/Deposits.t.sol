@@ -3,7 +3,7 @@ pragma solidity 0.8.24;
 
 import {Base} from "./Base.t.sol";
 import {KnockBond} from "../src/KnockBond.sol";
-import {NoReturnToken, FeeToken} from "./mocks/Tokens.sol";
+import {NoReturnToken, FeeToken, MockERC20} from "./mocks/Tokens.sol";
 
 contract DepositsTest is Base {
     function _state(bytes32 id) internal view returns (KnockBond.State s) {
@@ -126,7 +126,7 @@ contract DepositsTest is Base {
     function test_rescue_returnsLateTokens_afterOpen() public {
         bytes32 id = _openDefault();
         usdc.mint(bond.depositAddress(id), 250);
-        bond.rescue(id);
+        bond.rescue(id, address(usdc));
         assertEq(usdc.balanceOf(payer), 250);
         assertEq(usdc.balanceOf(address(bond)), AMOUNT); // held deposit untouched
     }
@@ -139,7 +139,7 @@ contract DepositsTest is Base {
         usdc.mint(dep, AMOUNT);
         bond.open(owner, payer, address(usdc), AMOUNT, WINDOW, MSG, NONCE);
         usdc.mint(dep, 33);
-        bond.rescue(id);
+        bond.rescue(id, address(usdc));
         assertEq(usdc.balanceOf(payer), 10 + 33);
     }
 
@@ -147,12 +147,39 @@ contract DepositsTest is Base {
         bytes32 id = _id(address(usdc), AMOUNT);
         usdc.mint(bond.depositAddress(id), 5);
         vm.expectRevert(KnockBond.BadState.selector);
-        bond.rescue(id);
+        bond.rescue(id, address(usdc));
     }
 
     function test_rescue_revertsWhenNothingLate() public {
         bytes32 id = _openDefault();
         vm.expectRevert(KnockBond.NothingToRescue.selector);
-        bond.rescue(id);
+        bond.rescue(id, address(usdc));
+    }
+
+    function test_open_hugeReplyWindow_saturatesAndCanExpireNever_butOpens() public {
+        uint64 w = type(uint64).max;
+        bytes32 id = bond.knockIdOf(owner, payer, address(usdc), AMOUNT, w, MSG, NONCE);
+        usdc.mint(bond.depositAddress(id), AMOUNT);
+        bond.open(owner, payer, address(usdc), AMOUNT, w, MSG, NONCE);
+        (,,,, uint64 replyBy, KnockBond.State s) = bond.knocks(id);
+        assertEq(replyBy, type(uint64).max);
+        assertEq(uint8(s), uint8(KnockBond.State.Held));
+        vm.prank(owner);
+        bond.reply(id, bytes32(0)); // the deposit can still leave
+        assertEq(usdc.balanceOf(payer), AMOUNT);
+    }
+
+    function test_rescue_otherToken_returnsItToPayer() public {
+        bytes32 id = _openDefault();
+        MockERC20 other = new MockERC20("Other", "OTH", 18);
+        other.mint(bond.depositAddress(id), 77);
+        bond.rescue(id, address(other));
+        assertEq(other.balanceOf(payer), 77);
+        assertEq(usdc.balanceOf(address(bond)), AMOUNT);
+    }
+
+    function test_refundShort_zeroAmountReverts() public {
+        vm.expectRevert(KnockBond.ZeroAmount.selector);
+        bond.refundShort(owner, payer, address(usdc), 0, WINDOW, MSG, NONCE);
     }
 }

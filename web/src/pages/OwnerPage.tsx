@@ -37,7 +37,7 @@ export function OwnerPage({ owner }: { owner: string }) {
         {terms.isPending ? <LoadingState>Loading…</LoadingState> : terms.isError ? (
           <p className="text-muted-foreground text-sm">{terms.error.message}</p>
         ) : (
-          <dl className="grid gap-5 sm:grid-cols-3">
+          <dl className="grid grid-cols-2 gap-5 sm:grid-cols-3">
             <div>
               <dt className={MICRO_LABEL}>Deposit</dt>
               <dd className="mt-2 font-money font-semibold text-[22px] text-foreground leading-none">{formatUsd(BigInt(terms.data.amountUsd))}</dd>
@@ -62,7 +62,7 @@ export function OwnerPage({ owner }: { owner: string }) {
       <Panel title="This inbox's record of a sender">
         <form onSubmit={lookUp} className="flex flex-col gap-2 sm:flex-row">
           <label className="sr-only" htmlFor="payer">Sender address</label>
-          <Input id="payer" className="h-9 flex-1 rounded-lg px-3 font-mono text-sm"
+          <Input id="payer" className="h-11 flex-1 rounded-lg px-3 font-mono text-base sm:h-9 sm:text-sm"
             value={payer} onChange={(e) => setPayer(e.target.value)} placeholder="0x…" />
           <Button type="submit" disabled={!recordReader}>
             <Search />

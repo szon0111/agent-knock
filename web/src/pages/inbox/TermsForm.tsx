@@ -59,7 +59,7 @@ export function TermsForm({ owner, wallet }: { owner: Address; wallet: Wallet })
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
         <label className="flex w-40 flex-col gap-1.5">
           <span className={MICRO_LABEL}>Deposit in US dollars</span>
-          <Input className="h-9 rounded-lg px-3 font-money text-sm" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <Input className="h-11 rounded-lg px-3 font-money text-base sm:h-9 sm:text-sm" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         <label className="flex w-40 flex-col gap-1.5">
           <span className={MICRO_LABEL}>Reply window</span>
@@ -67,7 +67,7 @@ export function TermsForm({ owner, wallet }: { owner: Address; wallet: Wallet })
             {WINDOWS.map((w) => <option key={w.toString()} value={w.toString()}>{formatWindow(w)}</option>)}
           </select>
         </label>
-        <label className="flex h-9 items-center gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-9">
           <input type="checkbox" className="size-4 accent-primary" checked={active} onChange={(e) => setActive(e.target.checked)} /> Open for knocks
         </label>
         <Button type="submit" disabled={busy}>

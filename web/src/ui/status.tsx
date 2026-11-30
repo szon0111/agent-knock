@@ -32,8 +32,8 @@ export function OutcomeText({ outcome, className }: { outcome: Outcome; classNam
 
 /** A multi-line text field in the look of the shadcn Input. */
 export const TEXT_AREA =
-  "w-full rounded-lg border border-border bg-background px-3 py-2 font-normal text-foreground text-sm outline-none transition-[border-color] duration-150 ease-out placeholder:text-muted-foreground/40 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50";
+  "w-full rounded-lg border border-border bg-background px-3 py-2 font-normal text-base text-foreground outline-none sm:text-sm transition-[border-color] duration-150 ease-out placeholder:text-muted-foreground/40 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50";
 
 /** A native select in the look of the shadcn Input. */
 export const SELECT =
-  "h-9 w-full rounded-lg border border-border bg-background px-3 text-foreground text-sm outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50";
+  "h-11 w-full rounded-lg border border-border bg-background px-3 text-base text-foreground outline-none sm:h-9 sm:text-sm focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50";

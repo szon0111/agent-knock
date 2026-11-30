@@ -33,18 +33,40 @@ function Brand() {
   );
 }
 
-// In the phone top bar the rows are tighter, so the brand and both links fit in 390 px.
-function NavLinks({ compact = false }: { compact?: boolean }) {
+function NavLinks() {
   return (
     <>
       {NAV.map(({ to, label, icon: Icon }) => (
-        <Link key={to} to={to} className={cn(RAIL_ITEM, compact && "gap-1.5 px-2 py-1.5 text-[13px] md:py-1.5")} activeOptions={{ exact: true }}>
+        <Link key={to} to={to} className={RAIL_ITEM} activeOptions={{ exact: true }}>
           <span className="absolute top-1.5 bottom-1.5 left-0 hidden w-[3px] rounded-r-full bg-primary group-[.active]:block" />
           <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.9} />
           {label}
         </Link>
       ))}
     </>
+  );
+}
+
+// Phone rule 1: below md the routes are in a fixed bottom tab bar (Dol's TabBar).
+const TAB_ITEM = cn(
+  "flex min-h-14 flex-col items-center justify-center gap-1 font-medium text-[11px] text-muted-foreground transition-colors duration-150 active:scale-[0.96]",
+  "[&.active]:font-semibold [&.active]:text-primary",
+  FOCUS_RING,
+);
+
+function TabBar() {
+  return (
+    <nav
+      aria-label="Pages"
+      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 border-border border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+    >
+      {NAV.map(({ to, label, icon: Icon }) => (
+        <Link key={to} to={to} className={TAB_ITEM} activeOptions={{ exact: true }}>
+          <Icon className="size-5" strokeWidth={1.9} />
+          {label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -64,21 +86,19 @@ function Layout() {
           <div className="md:hidden">
             <Brand />
           </div>
-          <nav className="flex min-w-0 items-center gap-0.5 md:hidden">
-            <NavLinks compact />
-          </nav>
           <div className="ml-auto flex items-center gap-2">
             {/* Agent Knock has no app-wide wallet button: the inbox connects the wallet when the owner signs in. */}
-            <a href="/knock.md" className={cn(buttonVariants({ variant: "outline" }), "hidden sm:inline-flex")}>
+            <a href="/knock.md" className={cn(buttonVariants({ variant: "outline" }), "hidden md:inline-flex")}>
               <FileText />
               knock.md
             </a>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-4xl space-y-5 px-3 py-6 sm:px-4 md:px-8 md:py-8">
+        <main className="mx-auto w-full max-w-4xl space-y-5 px-3 pt-5 pb-28 sm:px-4 md:px-8 md:py-8">
           <StandinBanner cfg={cfg} />
           <Outlet />
         </main>
+        <TabBar />
       </div>
     </div>
   );

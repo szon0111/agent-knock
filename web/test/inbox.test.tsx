@@ -1,0 +1,147 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import type { Address, Hex } from "viem";
+import { ApiError } from "../src/api/client";
+import type { InboxResponse } from "../src/api/types";
+import { InboxPage } from "../src/pages/InboxPage";
+import type { Wallet } from "../src/sign/flow";
+import { CFG, renderWith } from "./render";
+
+afterEach(cleanup);
+
+const OWNER = "0x00000000000000000000000000000000000000c3" as Address;
+const KID = `0x${"11".repeat(32)}` as Hex;
+
+function wallet(opts: { chainId?: number; rejectSwitch?: boolean } = {}) {
+  let chain = opts.chainId ?? 133;
+  const log: string[] = [];
+  const w: Wallet = {
+    address: () => OWNER,
+    chainId: () => chain,
+    connect: async () => { log.push("connect"); },
+    switchChain: async (id) => { log.push(`switch:${id}`); if (opts.rejectSwitch) throw new Error("User rejected the request."); chain = id; },
+    signTypedData: async () => { log.push("sign"); return "0xsig" as Hex; },
+    signMessage: async () => { log.push("signMessage"); return "0xmsg" as Hex; },
+    readNonce: async () => 0n,
+  };
+  return { w, log };
+}
+
+function inbox(over: Partial<InboxResponse> = {}): InboxResponse {
+  return {
+    owner: OWNER, note: "", delegateAddress: "0x00000000000000000000000000000000000000d4", delegateOn: false,
+    knocks: [{
+      knockId: KID, state: "held", payer: "0x00000000000000000000000000000000000000e5",
+      message: "<script>alert(1)</script>‮gnp.exe", amount: "1000000", replyBy: "4102444800",
+      summary: "Asks about pricing", suggestion: "reply", draft: "  Thanks! See our site.  ",
+      replyText: null, repliedBy: null, createdAt: "2026-11-30T00:00:00Z",
+    }],
+    ...over,
+  };
+}
+
+const termsApi = async () => ({
+  owner: OWNER, amountUsd: "100", replyWindow: "300", active: true,
+  termsChainId: 177, termsContract: CFG.termsContract!, paymentChainId: 133, paymentContract: CFG.paymentContract!,
+  token: CFG.token!, decimals: 6, hspMode: "live" as const,
+});
+
+describe("InboxPage", () => {
+  test("the inbox says the server is not ready", async () => {
+    renderWith(<InboxPage />, { api: {}, cfg: { ...CFG, ready: false, notReadyReason: "no_durable_database" } });
+    expect((await screen.findByText(/not ready/i)).textContent).toContain("no_durable_database");
+  });
+
+  test("without a session it offers sign-in, which signs a SIWE message and reloads", async () => {
+    const { w, log } = wallet();
+    let signedIn = false;
+    const calls: string[] = [];
+    renderWith(<InboxPage />, {
+      wallet: w,
+      api: {
+        inbox: async () => { if (!signedIn) throw new ApiError(401, "not_signed_in", "Sign in first."); return inbox(); },
+        authNonce: async () => { calls.push("nonce"); return { nonce: "abc12345" }; },
+        authVerify: async () => { calls.push("verify"); signedIn = true; return { address: OWNER }; },
+        terms: termsApi,
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /sign in/i }));
+    expect(await screen.findByText("Asks about pricing")).toBeTruthy();
+    expect(calls).toEqual(["nonce", "verify"]);
+    expect(log).toContain("signMessage");
+  });
+
+  test("a hostile message renders as text", async () => {
+    renderWith(<InboxPage />, { wallet: wallet().w, api: { inbox: async () => inbox(), terms: termsApi } });
+    const msg = await screen.findByTestId(`message-${KID}`);
+    expect(msg.textContent).toBe("<script>alert(1)</script>‮gnp.exe");
+    expect(document.querySelector("script")).toBeNull();
+  });
+
+  test("the reply is sent untrimmed, after switching to the payment chain", async () => {
+    const { w, log } = wallet({ chainId: 177 });
+    const sent: unknown[] = [];
+    renderWith(<InboxPage />, {
+      wallet: w,
+      api: {
+        inbox: async () => inbox(), terms: termsApi,
+        reply: async (id: string, b: unknown) => { sent.push(id, b); return { txHash: "0xtx" as Hex }; },
+      },
+    });
+    const box = await screen.findByLabelText(/reply text/i);
+    expect((box as HTMLTextAreaElement).value).toBe("  Thanks! See our site.  ");
+    fireEvent.click(screen.getByRole("button", { name: /reply and refund/i }));
+    await waitFor(() => expect(sent.length).toBe(2));
+    expect(log).toEqual(["switch:133", "sign"]);
+    expect(sent).toEqual([KID, { text: "  Thanks! See our site.  ", signature: "0xsig" }]);
+  });
+
+  test("a failed switch shows an error and calls no API", async () => {
+    const { w } = wallet({ chainId: 177, rejectSwitch: true });
+    let junked = false;
+    renderWith(<InboxPage />, {
+      wallet: w,
+      api: { inbox: async () => inbox(), terms: termsApi, junk: async () => { junked = true; return { txHash: "0x" as Hex }; } },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /junk/i }));
+    expect(await screen.findByText(/user rejected/i)).toBeTruthy();
+    expect(junked).toBe(false);
+  });
+
+  test("turning the delegate on signs and posts on: true", async () => {
+    const bodies: unknown[] = [];
+    renderWith(<InboxPage />, {
+      wallet: wallet().w,
+      api: { inbox: async () => inbox(), terms: termsApi, setDelegate: async (b: unknown) => { bodies.push(b); return { txHash: "0xtx" as Hex }; } },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /turn on/i }));
+    await waitFor(() => expect(bodies.length).toBe(1));
+    expect((bodies[0] as { on: boolean }).on).toBe(true);
+  });
+
+  test("the terms form refuses a bad amount without signing", async () => {
+    const { w, log } = wallet({ chainId: 177 });
+    renderWith(<InboxPage />, { wallet: w, api: { inbox: async () => inbox(), terms: termsApi } });
+    const amount = await screen.findByLabelText(/deposit in us dollars/i);
+    fireEvent.change(amount, { target: { value: "abc" } });
+    fireEvent.click(screen.getByRole("button", { name: /publish terms/i }));
+    expect(await screen.findByText(/enter an amount/i)).toBeTruthy();
+    expect(log).toEqual([]);
+  });
+
+  test("the note is capped at 500 characters and carries the label 'may appear in replies; no secrets'", async () => {
+    renderWith(<InboxPage />, { wallet: wallet().w, api: { inbox: async () => inbox(), terms: termsApi } });
+    const note = await screen.findByLabelText(/note for your agent/i);
+    expect(note.getAttribute("maxlength")).toBe("500");
+    expect(note.closest("label")!.textContent).toContain("may appear in replies; no secrets");
+  });
+
+  // B3: the server returns delegateAddress null when DELEGATE_MASTER_SECRET is unset.
+  test("with no delegate address the switch is disabled and says the delegate is not configured", async () => {
+    const { w, log } = wallet();
+    renderWith(<InboxPage />, { wallet: w, api: { inbox: async () => inbox({ delegateAddress: null }), terms: termsApi } });
+    expect(await screen.findByText("Delegate not configured on this server")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /turn on/i }).hasAttribute("disabled")).toBe(true);
+    expect(log).toEqual([]);
+  });
+});

@@ -19,6 +19,14 @@ export interface TxRequest {
   args: readonly unknown[];
 }
 
+/** Simulation failed: nothing was signed or sent, so no gas was spent. */
+export class TxNotSentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TxNotSentError";
+  }
+}
+
 /** A transaction was broadcast (gas paid) but its receipt failed or it reverted on-chain. */
 export class TxSentError extends Error {
   constructor(readonly hash: Hex, message: string) {
@@ -38,7 +46,12 @@ export class TxQueue {
 
   send(req: TxRequest): Promise<TransactionReceipt> {
     const run = async () => {
-      const { request } = await this.pub.simulateContract({ ...req, account: this.account } as never);
+      let request: unknown;
+      try {
+        ({ request } = await this.pub.simulateContract({ ...req, account: this.account } as never));
+      } catch (e) {
+        throw new TxNotSentError((e as Error).message);
+      }
       const hash = await this.wallet.writeContract(request as never);
       // From here on the transaction is out and gas is spent: failures carry the hash.
       let receipt: TransactionReceipt;
@@ -180,7 +193,7 @@ export class TermsChain {
   }
 
   send(functionName: string, args: readonly unknown[]): Promise<TransactionReceipt> {
-    if (!this.queue) throw new Error("no relayer for the terms chain");
+    if (!this.queue) throw new TxNotSentError("no relayer for the terms chain");
     return this.queue.send({ address: this.contract, abi: knockBondAbi as unknown as Abi, functionName, args });
   }
 }

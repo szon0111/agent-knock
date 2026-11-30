@@ -113,6 +113,44 @@ describe("owner relay reservation after broadcast (security review: freed slot a
   });
 });
 
+describe("owner relay reservation when the send itself fails (security review finding 7)", () => {
+  test("a plain error after simulation passed keeps the row as unknown, and it still counts", async () => {
+    const h = await harness({ env: { RELAY_PER_OWNER_PER_DAY: "1" } });
+    try {
+      const s = await signIn(h);
+      const queue = h.runtime.terms!.queue!;
+      const spy = spyOn(queue.wallet, "writeContract").mockImplementationOnce(async () => { throw new Error("socket hang up"); });
+      const r = await h.request("/owners/terms", ownerJson(await termsBody(h, h.owner, 500n), s));
+      spy.mockRestore();
+      expect(r.status).toBe(409);
+      const { relays } = await import("../src/db/schema");
+      const rows = await h.db.select().from(relays);
+      expect(rows.length).toBe(1);
+      expect(rows[0]!.status).toBe("unknown");
+      expect(rows[0]!.txHash).toBeNull();
+      expect((await h.request("/owners/terms", ownerJson(await termsBody(h, h.owner, 501n), s))).status).toBe(429);
+    } finally {
+      await h.stop();
+    }
+  });
+
+  test("a simulation revert frees the slot (nothing was signed)", async () => {
+    const h = await harness({ env: { RELAY_PER_OWNER_PER_DAY: "1" } });
+    try {
+      const s = await signIn(h);
+      const queue = h.runtime.terms!.queue!;
+      const spy = spyOn(queue.pub, "simulateContract").mockImplementationOnce(async () => { throw new Error("execution reverted"); });
+      expect((await h.request("/owners/terms", ownerJson(await termsBody(h, h.owner, 600n), s))).status).toBe(409);
+      spy.mockRestore();
+      const { relays } = await import("../src/db/schema");
+      expect((await h.db.select().from(relays)).length).toBe(0);
+      expect((await h.request("/owners/terms", ownerJson(await termsBody(h, h.owner, 601n), s))).status).toBe(200);
+    } finally {
+      await h.stop();
+    }
+  });
+});
+
 describe("owner relay caps (security review: relayer gas drain)", () => {
   test("RELAY_GLOBAL_PER_HOUR caps relays across many owners", async () => {
     const h = await harness({ env: { RELAY_GLOBAL_PER_HOUR: "2", RELAY_IP_PER_HOUR: "1000" } });

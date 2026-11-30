@@ -139,6 +139,11 @@ export class KnockService {
     if (row.state !== "finalized") throw KnockService.badState(row.state, "submit");
     // A2: a finalized knock with no mandate cannot be submitted; nothing is sent.
     if (!row.paymentMandateJson) throw KnockService.badState("finalized without a mandate", "submit");
+    // Knocks created in parallel could all submit past the inbox cap; check it again here, before any
+    // HSP call. Two concurrent submits can both pass (cap + concurrency); each one costs a real deposit.
+    if ((await this.paidInLastHour(row.owner)) >= this.rt.config.rateInboxPerHour) {
+      throw new ApiError(429, "inbox_rate_limited", "this inbox has had too many paid knocks this hour; try submit again later");
+    }
     if (!row.quoteExpiresAt || row.quoteExpiresAt.getTime() <= Date.now()) {
       await transition(this.db, id, ["finalized"], "quoted", { paymentMandateJson: null });
       throw KnockService.requoteRequired();
@@ -241,9 +246,17 @@ export class KnockService {
     }
     // Only knocks whose sender submitted a payment count toward the inbox limit, so unpaid
     // knocks (which cost nothing) cannot lock an inbox (amends spec 3.10). The IP limit counts every row.
-    if ((await count(and(eq(knocks.owner, owner), inArray(knocks.state, PAID_STATES))!)) >= this.rt.config.rateInboxPerHour) {
+    if ((await this.paidInLastHour(owner)) >= this.rt.config.rateInboxPerHour) {
       throw new ApiError(429, "rate_limited", "this inbox has had too many knocks; try again later");
     }
+  }
+
+  /** This inbox's knocks created in the last hour whose sender submitted a payment. */
+  private async paidInLastHour(owner: string): Promise<number> {
+    const since = new Date(Date.now() - 3_600_000);
+    const [r] = await this.db.select({ n: sql<number>`count(*)::int` }).from(knocks)
+      .where(and(eq(knocks.owner, owner), inArray(knocks.state, PAID_STATES), gt(knocks.createdAt, since)));
+    return r!.n;
   }
 
   protected async find(id: string): Promise<Knock> {

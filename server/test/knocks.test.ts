@@ -5,7 +5,7 @@ import { knockBondAbi, knockIdOf, messageHash } from "@agent-knock/shared";
 import { eq } from "drizzle-orm";
 import { knocks } from "../src/db/schema";
 import { KnockService } from "../src/knocks/service";
-import { bearer, harness, json, knockRow, startKnock, type Harness } from "./harness";
+import { bearer, harness, json, knockRow, signQuote, startKnock, type Harness } from "./harness";
 
 setDefaultTimeout(60_000);
 
@@ -161,6 +161,33 @@ test("a reply window under 60 seconds is refused with 409 terms_invalid, before 
     expect(body).toMatchObject({ error: "terms_invalid" });
     expect(h.standin.calls.filter((c) => c.tool === "create_order")).toHaveLength(0);
     expect(await h.db.query.knocks.findMany()).toHaveLength(0);
+  } finally {
+    await h.stop();
+  }
+});
+
+test("submit is refused with 429 when the inbox's paid knocks already fill the hour's cap", async () => {
+  const h = await harness({ env: { RATE_IP_PER_HOUR: "100", RATE_INBOX_PER_HOUR: "2" } });
+  try {
+    const finalized = [];
+    for (let i = 1; i <= 2; i++) {
+      const { body } = await startKnock(h, `waiting ${i}`, `192.0.2.${30 + i}`);
+      const fin = await h.request(`/knocks/${body.knockId}/finalize`, json({ signature: await signQuote(h, body) }, bearer(body.knockToken)));
+      expect(fin.status).toBe(200);
+      finalized.push(body);
+    }
+    for (let i = 3; i <= 4; i++) {
+      const { body } = await startKnock(h, `paid ${i}`, `192.0.2.${30 + i}`);
+      await h.db.update(knocks).set({ state: "submitted" }).where(eq(knocks.id, body.knockId));
+    }
+    const before = h.standin.calls.filter((c) => c.tool === "submit_payment").length;
+    for (const k of finalized) {
+      const r = await h.request(`/knocks/${k.knockId}/submit`, json({}, bearer(k.knockToken)));
+      expect(r.status).toBe(429);
+      expect(await r.json()).toMatchObject({ error: "inbox_rate_limited" });
+      expect((await knockRow(h, k.knockId)).state).toBe("finalized");
+    }
+    expect(h.standin.calls.filter((c) => c.tool === "submit_payment").length).toBe(before);
   } finally {
     await h.stop();
   }

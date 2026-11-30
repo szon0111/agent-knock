@@ -353,10 +353,10 @@ Times are KST and are estimates. The rows run one after another.
 
 | Item | Needed before |
 | --- | --- |
-| Fly.io account with a dedicated outbound IP | Step 1 |
+| Fly.io account with a dedicated outbound IP | Step 1. **Done 2026-11-30: app `agent-knock`, personal org, egress IPv4 `209.71.120.156` (nrt)** |
 | Testnet HSK for the deployer and relayer | Step 2 |
 | Neon database | Step 4 |
-| Exact team name for `HSP_MERCHANT_NAME` | Step 5 |
+| Exact team name for `HSP_MERCHANT_NAME` | Step 5. **Provided 2026-11-30: `onchaintom`** |
 | HSP test token in the sender wallet, and Permit2 approval gas if needed | Step 5 |
 | Real HSK on mainnet 177 for the deployer and relayer | Mainnet deployment after step 5 |
 | Explorer verification access for both networks | Mainnet deployment after step 5 |

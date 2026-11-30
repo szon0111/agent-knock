@@ -74,3 +74,14 @@ test("knock.md gives a fresh agent the contract signatures, the requote request 
   const eip712Part = rule1.slice(rule1.indexOf("Then check the EIP-712 data itself"));
   expect(eip712Part).not.toContain("messageHash");
 });
+
+test("knock.md explains Permit2: canonical address, witness.to, deadline, approval", () => {
+  const md = renderKnockMd(null, "https://x.example", "starting");
+  expect(md).toContain("PermitWitnessTransferFrom");
+  expect(md).toContain("0x000000000022D473030F116dDEE9F6B43aC78BA3");
+  expect(md).toContain("witness.to");
+  expect(md).toContain("deadline");
+  // Amendment D1: the spender is pinned, never only shown.
+  expect(md).toContain("the spender must equal the Permit2 spender pinned in the project README; refuse otherwise");
+  expect(md).not.toContain("show it to your user");
+});

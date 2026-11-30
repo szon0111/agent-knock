@@ -1,4 +1,4 @@
-import { MAX_MESSAGE_CHARS } from "@agent-knock/shared";
+import { MAX_MESSAGE_CHARS, PERMIT2_ADDRESS } from "@agent-knock/shared";
 import type { ApiConfig } from "./runtime";
 
 /** Must equal DEFAULT_MAX_AUTH_PAST_QUOTE_S / DEFAULT_MAX_AUTH_LIFETIME_S in agents/sender/src/checks.ts (a test pins it). */
@@ -36,7 +36,7 @@ ${ready ? "" : `> **This server is not ready (${reason}).** Do not start a knock
 ## Before you start
 
 1. Hold the exact payment token above on the payment chain, enough for the deposit plus HSP's quote.
-2. If HSP's protocol is \`permit2\`, approve Permit2 for that token first. The sample sender accepts only EIP-3009 \`TransferWithAuthorization\` until a live quote has been checked.
+2. If \`protocol\` in \`GET ${origin}/api/config\` is \`permit2\`, approve Permit2 (\`${PERMIT2_ADDRESS}\`) for at least the quoted total of that token before you sign. The sample sender checks the allowance and stops otherwise.
 3. Messages are at most ${MAX_MESSAGE_CHARS} characters. They are hashed as their exact UTF-8 bytes: no trimming, no normalisation.
 
 ## KnockBond functions you call
@@ -52,6 +52,7 @@ Both are view functions on your pinned KnockBond, on the payment chain:
    - **The knock inputs** (fields of the start response): \`owner\` is the inbox you meant; \`payer\` is your own address; \`token\` is your pinned token; \`amount\` equals the terms' deposit in token units (amount = amountUsd × 10^(decimals − 2)); \`replyWindow\` equals the terms' reply window; \`messageHash\` is keccak256 of your exact message bytes.
    - **The knock ID and the deposit address:** call \`knockIdOf\` with those inputs and the returned \`nonce\`, then \`depositAddress\` with the result, both on your pinned KnockBond. They must equal \`knockId\` and \`depositAddress\` from the server.
    - **Then check the EIP-712 data itself** (\`eip712\`, an EIP-3009 \`TransferWithAuthorization\`): the recipient (\`to\`) is that deposit address; \`from\` is your payer address; the value equals \`tokenTotalRaw\`; the domain chain ID is the pinned chain; the token is your pinned token (the domain's \`verifyingContract\`); \`tokenTotalRaw\` is not below the deposit \`amount\` and not more than ${QUOTE_CAP_PCT}% above the deposit.
+   - **If the data is Permit2** (\`PermitWitnessTransferFrom\`): the domain's \`verifyingContract\` must be the canonical Permit2 \`${PERMIT2_ADDRESS}\`, with code on the pinned chain (never an address a server gives you). Then the token is \`permitted.token\` (your pinned token), the amount is \`permitted.amount\` (\`tokenTotalRaw\`), the recipient is \`witness.to\` (the deposit address), and \`deadline\` takes the place of \`validBefore\` in the rules below. Refuse a \`PermitTransferFrom\` without a witness: it does not bind the recipient. The \`spender\` decides where Permit2 sends the tokens, so the spender must equal the Permit2 spender pinned in the project README; refuse otherwise.
    - Stop on any mismatch.
 2. **Ask before you sign, and again before you submit.** Show your user the recipient inbox, the payer and the exact amount (in token units and in decimals), and wait for a yes each time.
 

@@ -11,7 +11,7 @@ import {
   type Address, type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { hydrateTypedData, type TypedDataJson } from "@agent-knock/shared";
+import { PERMIT2_ADDRESS, hydrateTypedData, type TypedDataJson } from "@agent-knock/shared";
 import { cartUsdCents } from "./fields";
 import type { HspStatus } from "./types";
 
@@ -24,6 +24,10 @@ export interface StandinOptions {
   quoteTtlMs?: number;
   /** Added to the face amount in each quote. Negative simulates a short quote. */
   feeRaw?: bigint;
+  /** The payment protocol it reports and quotes (default eip3009). */
+  protocol?: "eip3009" | "permit2";
+  /** Permit2 spender in its quotes (default a fixed stand-in address). */
+  permit2Spender?: Address;
 }
 
 const MINT_ABI = [
@@ -135,7 +139,7 @@ export class Standin {
       chain_id: this.o.chainId,
       token_address: this.o.token,
       decimals: await this.tokenDecimals(),
-      protocol: "eip3009",
+      protocol: this.o.protocol ?? "eip3009",
     }));
 
     this.register(s, "create_order", { merchant_name: z.string(), pay_to: z.string(), cart_mandate: z.any() }, async (a) => {
@@ -174,6 +178,30 @@ export class Standin {
           validBefore: String(Math.floor(o.quoteExpiresAt / 1000)), nonce: o.cartHash,
         },
       };
+      if (this.o.protocol === "permit2") {
+        o.eip712 = {
+          domain: { name: "Permit2", chainId: this.o.chainId, verifyingContract: PERMIT2_ADDRESS },
+          types: {
+            EIP712Domain: [
+              { name: "name", type: "string" }, { name: "chainId", type: "uint256" }, { name: "verifyingContract", type: "address" },
+            ],
+            PermitWitnessTransferFrom: [
+              { name: "permitted", type: "TokenPermissions" }, { name: "spender", type: "address" },
+              { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" }, { name: "witness", type: "Witness" },
+            ],
+            TokenPermissions: [{ name: "token", type: "address" }, { name: "amount", type: "uint256" }],
+            Witness: [{ name: "to", type: "address" }, { name: "validAfter", type: "uint256" }],
+          },
+          primaryType: "PermitWitnessTransferFrom",
+          message: {
+            permitted: { token: this.o.token, amount: o.tokenTotalRaw.toString() },
+            spender: this.o.permit2Spender ?? "0x4020615294c913F045dc10f0a5cdEbd86c280001",
+            nonce: BigInt(o.cartHash).toString(),
+            deadline: String(Math.floor(o.quoteExpiresAt / 1000)),
+            witness: { to: o.payTo, validAfter: "0" },
+          },
+        };
+      }
       return {
         eip712: o.eip712,
         token_total_raw: o.tokenTotalRaw.toString(),

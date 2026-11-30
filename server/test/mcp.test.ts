@@ -51,6 +51,9 @@ test("lists exactly the six sender tools, each repeating both rules", async () =
     // C1: every check from spec 5.1, including the authorization bounds and the pinned token.
     expect(t.description).toContain("validBefore");
     expect(t.description).toContain("pinned");
+    expect(t.description).toContain("Permit2");
+    // Amendment D1: the Permit2 spender must equal the pinned one.
+    expect(t.description).toContain("the spender must equal the Permit2 spender pinned in the project README; refuse otherwise");
     expect(t.description).toContain(`more than ${AUTH_PAST_QUOTE_S} seconds after the quote expiry`);
     expect(t.description).toContain(`more than ${AUTH_LIFETIME_S} seconds from now`);
     expect(t.description).toContain(`more than ${QUOTE_CAP_PCT}% above the deposit`);

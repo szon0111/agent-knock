@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
+import { PERMIT2_ADDRESS } from "@agent-knock/shared";
 import { ApiError } from "../errors";
 import type { KnockService } from "../knocks/service";
 import { AUTH_LIFETIME_S, AUTH_PAST_QUOTE_S, QUOTE_CAP_PCT } from "../knockmd";
@@ -18,6 +19,7 @@ export const SENDER_RULES = [
   "The token in the signed data (the EIP-712 domain's verifyingContract) equals the token you pinned.",
   `tokenTotalRaw is not below the deposit amount and not more than ${QUOTE_CAP_PCT}% above the deposit.`,
   `Refuse an authorization whose validBefore is more than ${AUTH_PAST_QUOTE_S} seconds after the quote expiry, or more than ${AUTH_LIFETIME_S} seconds from now.`,
+  `If the payment is Permit2 (PermitWitnessTransferFrom), its domain's verifyingContract must be the canonical Permit2 ${PERMIT2_ADDRESS} with code on the pinned chain; then the token is permitted.token, the amount is permitted.amount, the recipient is witness.to, and deadline stands in for validBefore. Refuse PermitTransferFrom without a witness. The spender decides where Permit2 sends the tokens: the spender must equal the Permit2 spender pinned in the project README; refuse otherwise. Approve Permit2 for the token before signing.`,
   "Never sign a second authorization while an earlier one is still valid or was used. Stop on any mismatch.",
   "(2) Show your user the recipient inbox, the payer and the exact amount, and wait for a yes before signing, and again before submitting.",
 ].join(" ");

@@ -27,7 +27,7 @@ Senders can use HTTP or the MCP server at `/mcp`. See [`knock.md`](https://agent
 - **HSP paid on:** TODO (step 11): the network that `get_chain_config` returned.
 - **HSK mainnet (chain 177) holds owners' terms only, never live deposits.** Address: TODO (step 11), verified on the explorer.
 - **Payment network:** KnockBond TODO (step 11), verified on the explorer.
-- **HSK testnet (chain 133), development deployment:** KnockBond `0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b`, deploy transaction `0x2a7686b9a6fbe5b7d671eb45c9ceb466bb1401ca9f38c7b2ac2ec53f879d25d9`, source commit `246b71240820b9d01098714db7674298f3e164e3`.
+- **HSK testnet (chain 133), development deployment:** KnockBond `0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b`, deploy transaction `0x2a7686b9a6fbe5b7d671eb45c9ceb466bb1401ca9f38c7b2ac2ec53f879d25d9`, source commit `246b71240820b9d01098714db7674298f3e164e3`. Source verified on Sourcify with an exact match (2026-11-30): [repo.sourcify.dev/133/0xB206c96DfbF8Ca2eff1b9aC330c4d076b55f190b](https://repo.sourcify.dev/133/0xB206c96DfbF8Ca2eff1b9aC330c4d076b55f190b). The chain 133 explorer is Blockscout at [testnet-explorer.hskchain.net](https://testnet-explorer.hskchain.net/address/0xB206c96DfbF8Ca2eff1b9aC330c4d076b55f190b); it does not show the contract as verified yet, because its API gateway refuses requests above about 64 KB (HTTP 413) and the source input is about 140 KB. The commands are in `docs/runbooks/step-5-live-hsp.md`, "Contract verification".
 
 ## End-to-end run
 

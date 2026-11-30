@@ -77,6 +77,24 @@ The end-to-end run then uses the stand-in on testnet 133, and the README and vid
     ```
     **Expected:** `"attributionVerified": true`. If it is `false`, `HSP_MERCHANT_NAME` (`onchaintom`) differs from HSP's registration; tell the user.
 
+## Contract verification
+
+Explorers: HSK testnet 133 is Blockscout at `https://testnet-explorer.hskchain.net` (API `https://testnet-explorer.hskchain.net/api/`). HSK mainnet 177 is Blockscout at `https://hsk.blockscout.com`. Sourcify supports both chains (`https://sourcify.dev/server/chains` lists 133 and 177). No API key or account is needed for Sourcify.
+
+**What worked (2026-11-30, chain 133, KnockBond `0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b`):** Sourcify, `exact_match`. Run it from `contracts/`, with the source of the commit in `shared/deployments.json` (`git diff <commit> HEAD -- contracts/src contracts/foundry.toml contracts/lib` must be empty):
+```bash
+( cd contracts && forge verify-contract --chain-id 133 --rpc-url https://testnet.hsk.xyz --verifier sourcify --watch \
+    0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b src/KnockBond.sol:KnockBond )
+```
+**Expected:** `Contract successfully verified` and `Status: exact_match`. The source is then public at `https://repo.sourcify.dev/133/<address>`. For mainnet 177, use `--chain-id 177 --rpc-url https://mainnet.hsk.xyz` and the mainnet address.
+
+**What did not work:** Blockscout's own API on chain 133.
+```bash
+( cd contracts && forge verify-contract --chain-id 133 --rpc-url https://testnet.hsk.xyz --verifier blockscout \
+    --verifier-url https://testnet-explorer.hskchain.net/api/ --watch 0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b src/KnockBond.sol:KnockBond )
+```
+It fails with `413 Request Entity Too Large`: the explorer's gateway refuses request bodies above a limit between 64 KB and 100 KB (measured), and the standard JSON input is about 140 KB (the flattened source is about 138 KB). The explorer offers no Sourcify import (`/api/v2/smart-contracts/verification/config`), so the Blockscout page still shows the contract as unverified. Ways forward: ask HashKey to raise the limit on `testnet-explorer.hskchain.net`, or try `hsk.blockscout.com` for mainnet 177, which runs on a different host.
+
 ## Fallback (spec D9): the stand-in on testnet 133
 
 Use this section only if step 1 still fails at **Wed 2 Dec 2026, 18:00 KST**. The stand-in mints a mock token to the deposit address instead of paying through HSP, so this changes what the demo proves.

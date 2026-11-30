@@ -1,12 +1,12 @@
 import { and, desc, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
-import { getAddress, isAddress, type Address } from "viem";
+import { getAddress, isAddress, isHex, type Address } from "viem";
 import {
   MAX_MESSAGE_CHARS, depositAddress, faceAmount, knockIdOf, messageHash, messageLength, randomBytes32,
 } from "@agent-knock/shared";
 import { DELIVERED_STATES, knocks, type Knock, type KnockState } from "../db/schema";
 import { transition } from "../db/transition";
 import { ApiError } from "../errors";
-import { serializePrepared, type PreparedPayment } from "../hsp/types";
+import { HSP_STATUSES, HspError, deserializePrepared, isQuoteExpired, serializePrepared, type PreparedPayment } from "../hsp/types";
 import type { Runtime } from "../runtime";
 import { bearerToken, newKnockToken, tokenMatches } from "./token";
 
@@ -88,6 +88,99 @@ export class KnockService {
 
     const row = await this.quote(knockId, flowId, payer, amount, ["created"]);
     return { ...this.startView(row), knockToken: token };
+  }
+
+  private static requoteRequired() {
+    return new ApiError(409, "requote_required", "the quote expired; call requote, then sign and finalize again");
+  }
+
+  private static badState(state: string, action: string) {
+    return new ApiError(409, "bad_state", `cannot ${action} a knock in state ${state}`);
+  }
+
+  async finalize(id: string, header: string | undefined, b: { signature?: unknown }) {
+    const row = await this.authed(id, header);
+    const signature = b.signature;
+    if (typeof signature !== "string" || !isHex(signature) || signature.length < 132) {
+      throw new ApiError(400, "invalid_signature", "signature must be a 65-byte hex string");
+    }
+    if (row.state !== "quoted") throw KnockService.badState(row.state, "finalize");
+    if (!row.prepared || !row.quoteExpiresAt || row.quoteExpiresAt.getTime() <= Date.now()) {
+      throw KnockService.requoteRequired();
+    }
+    const moved = await transition(this.db, id, ["quoted"], "finalized");
+    if (!moved) throw KnockService.badState(row.state, "finalize");
+    try {
+      const f = await this.rt.hsp.finalizePayment({ signature, prepared: deserializePrepared(row.prepared) }, { knockId: id });
+      await this.db.update(knocks).set({ paymentMandateJson: f.paymentMandateJson }).where(eq(knocks.id, id));
+      return { knockId: id, state: "finalized" as const, summary: f.summary };
+    } catch (e) {
+      await transition(this.db, id, ["finalized"], "quoted");
+      if (isQuoteExpired(e)) throw KnockService.requoteRequired();
+      throw new ApiError(502, "hsp_error", `HSP refused finalize: ${(e as Error).message}`);
+    }
+  }
+
+  async submit(id: string, header: string | undefined) {
+    const row = await this.authed(id, header);
+    if (["submitted", "held", "replied", "junked", "expired", "refunded_short"].includes(row.state)) {
+      return { knockId: id, state: row.state, hspStatus: row.hspStatus };
+    }
+    if (row.state !== "finalized") throw KnockService.badState(row.state, "submit");
+    // A2: a finalized knock with no mandate cannot be submitted; nothing is sent.
+    if (!row.paymentMandateJson) throw KnockService.badState("finalized without a mandate", "submit");
+    if (!row.quoteExpiresAt || row.quoteExpiresAt.getTime() <= Date.now()) {
+      await transition(this.db, id, ["finalized"], "quoted", { paymentMandateJson: null });
+      throw KnockService.requoteRequired();
+    }
+    const moved = await transition(this.db, id, ["finalized"], "submitted");
+    if (!moved) {
+      const cur = await this.find(id);
+      if (cur.state === "submitted") return { knockId: id, state: cur.state, hspStatus: cur.hspStatus };
+      throw KnockService.badState(cur.state, "submit");
+    }
+    try {
+      const s = await this.rt.hsp.submitPayment({ paymentMandateJson: row.paymentMandateJson! }, { knockId: id });
+      await this.db.update(knocks).set({ hspStatus: s.status }).where(eq(knocks.id, id));
+      return { knockId: id, state: "submitted" as const, hspStatus: s.status };
+    } catch (e) {
+      if (isQuoteExpired(e)) {
+        await transition(this.db, id, ["submitted"], "quoted", { paymentMandateJson: null });
+        throw KnockService.requoteRequired();
+      }
+      // Unclear outcome: ask about the existing payment. Never a new order.
+      let q;
+      try {
+        q = await this.rt.hsp.queryPayment({ flowId: row.flowId! }, { knockId: id });
+      } catch {
+        return { knockId: id, state: "submitted" as const, hspStatus: null };
+      }
+      // A2: HSP answered submit with a definite refusal and knows no payment for this flow:
+      // the knock goes back to quoted with no mandate, and the sender requotes and signs again.
+      if (e instanceof HspError && !HSP_STATUSES.includes(q.status)) {
+        // The old quote is dropped too, so its signature can never be sent again.
+        await transition(this.db, id, ["submitted"], "quoted", { paymentMandateJson: null, prepared: null, quoteExpiresAt: null });
+        throw KnockService.requoteRequired();
+      }
+      await this.db.update(knocks).set({ hspStatus: q.status }).where(eq(knocks.id, id));
+      return { knockId: id, state: "submitted" as const, hspStatus: q.status };
+    }
+  }
+
+  async requote(id: string, header: string | undefined) {
+    const row = await this.authed(id, header);
+    if (row.state !== "quoted" && row.state !== "finalized") throw KnockService.badState(row.state, "requote");
+    if (row.cartExpiry.getTime() <= Date.now()) {
+      await transition(this.db, id, ["quoted", "finalized"], "failed", { statusReason: "cart expired" });
+      throw new ApiError(409, "cart_expired", "the order expired; start a new knock");
+    }
+    // Clear the old quote first, so nothing can finalize or submit it while HSP prepares a new one.
+    const cleared = await transition(this.db, id, ["quoted", "finalized"], "quoted", {
+      paymentMandateJson: null, quoteExpiresAt: null, prepared: null, eip712: null, tokenTotalRaw: null,
+    });
+    if (!cleared) throw KnockService.badState(row.state, "requote");
+    const fresh = await this.quote(id, row.flowId!, getAddress(row.payer), BigInt(row.amount), ["quoted"]);
+    return this.startView(fresh);
   }
 
   /** prepare_payment, check the total against the floor, store the quote, set `quoted`. */

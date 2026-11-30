@@ -5,6 +5,12 @@ export type HspStatus =
   | "payment-submitted" | "payment-verified" | "payment-processing" | "payment-included"
   | "payment-timeout" | "payment-safe" | "payment-finalized" | "payment-failed";
 
+/** The eight payment statuses HSP reports (SPEC.md). Anything else means no payment exists yet. */
+export const HSP_STATUSES: string[] = [
+  "payment-submitted", "payment-verified", "payment-processing", "payment-included",
+  "payment-timeout", "payment-safe", "payment-finalized", "payment-failed",
+];
+
 /** Keep polling on these. `payment-timeout` keeps polling the same payment; never a new order. */
 export const IN_PROGRESS_STATUSES: string[] = [
   "payment-submitted", "payment-verified", "payment-processing", "payment-included", "payment-timeout",

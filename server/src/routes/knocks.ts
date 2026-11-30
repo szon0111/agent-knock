@@ -25,5 +25,9 @@ export function mountKnockRoutes(app: Hono, rt: Runtime, svc = new KnockService(
 
   app.get("/knocks/:id", async (c) => c.json(await svc.get(c.req.param("id"), auth(c))));
 
+  app.post("/knocks/:id/finalize", async (c) => c.json(await svc.finalize(c.req.param("id"), auth(c), await body(c))));
+  app.post("/knocks/:id/submit", async (c) => c.json(await svc.submit(c.req.param("id"), auth(c))));
+  app.post("/knocks/:id/requote", async (c) => c.json(await svc.requote(c.req.param("id"), auth(c))));
+
   return svc;
 }

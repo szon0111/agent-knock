@@ -9,6 +9,7 @@ import { AppProvider, type AppDeps } from "./app/context";
 import { createAppRouter } from "./app/router";
 import { chainsFromConfig } from "./chain/chains";
 import { makeReader } from "./chain/reads";
+import { reconnect } from "wagmi/actions";
 import { makeWagmiConfig, wagmiWallet } from "./wallet/wagmiWallet";
 
 const api = createApi();
@@ -24,6 +25,8 @@ async function start() {
   }
   const { chains } = chainsFromConfig(cfg);
   const wagmiConfig = makeWagmiConfig(chains);
+  // A wallet the owner connected before a reload is restored here; otherwise every signature would say "Connect a wallet first."
+  if (wagmiConfig) await reconnect(wagmiConfig).catch(() => undefined);
   const deps: AppDeps = {
     api, cfg,
     wallet: wagmiConfig ? wagmiWallet(wagmiConfig) : null,

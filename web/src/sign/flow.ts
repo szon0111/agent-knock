@@ -9,7 +9,7 @@ const DEADLINE_SECONDS = 600;
 export type Action = "terms" | "delegate" | "reply" | "junk";
 
 export class FlowError extends Error {
-  constructor(readonly code: "not_ready" | "no_wallet" | "wrong_chain", message: string) {
+  constructor(readonly code: "not_ready" | "no_wallet" | "wrong_chain" | "wrong_account", message: string) {
     super(message);
     this.name = "FlowError";
   }
@@ -40,9 +40,18 @@ export function needsSwitch(current: number | undefined, target: number): boolea
   return current !== target;
 }
 
-function ownerOf(w: Wallet): Address {
+/**
+ * The signing account. After a page reload the wallet starts disconnected, so
+ * connect first. When the inbox owner is known, refuse another account before
+ * anything is signed.
+ */
+async function ownerOf(w: Wallet, expected?: Address): Promise<Address> {
+  if (!w.address()) await w.connect();
   const a = w.address();
   if (!a) throw new FlowError("no_wallet", "Connect a wallet first.");
+  if (expected && a.toLowerCase() !== expected.toLowerCase()) {
+    throw new FlowError("wrong_account", `Switch your wallet to account ${expected}, then try again.`);
+  }
   return a;
 }
 
@@ -53,14 +62,15 @@ async function onChain(w: Wallet, chainId: number): Promise<void> {
 }
 
 export async function signSetTerms(
-  w: Wallet, cfg: ApiConfig, input: { amountUsd: bigint; replyWindow: bigint; active: boolean }, nowMs = Date.now(),
+  w: Wallet, cfg: ApiConfig, input: { amountUsd: bigint; replyWindow: bigint; active: boolean; owner?: Address }, nowMs = Date.now(),
 ): Promise<TermsBody> {
-  const owner = ownerOf(w);
+  const owner = await ownerOf(w, input.owner);
   const { chainId, contract } = targetFor("terms", cfg);
   await onChain(w, chainId);
   const nonce = await w.readNonce(chainId, contract, owner);
   const deadline = deadlineIn(DEADLINE_SECONDS, nowMs);
-  const signature = await w.signTypedData(setTermsTypedData({ chainId, contract, owner, ...input, nonce, deadline }));
+  const { amountUsd, replyWindow, active } = input;
+  const signature = await w.signTypedData(setTermsTypedData({ chainId, contract, owner, amountUsd, replyWindow, active, nonce, deadline }));
   return {
     amountUsd: input.amountUsd.toString(), replyWindow: input.replyWindow.toString(),
     active: input.active, deadline: deadline.toString(), signature,
@@ -68,9 +78,9 @@ export async function signSetTerms(
 }
 
 export async function signSetDelegate(
-  w: Wallet, cfg: ApiConfig, input: { on: boolean; delegateAddress: Address }, nowMs = Date.now(),
+  w: Wallet, cfg: ApiConfig, input: { on: boolean; delegateAddress: Address; owner?: Address }, nowMs = Date.now(),
 ): Promise<DelegateBody> {
-  const owner = ownerOf(w);
+  const owner = await ownerOf(w, input.owner);
   const { chainId, contract } = targetFor("delegate", cfg);
   await onChain(w, chainId);
   const nonce = await w.readNonce(chainId, contract, owner);
@@ -80,16 +90,16 @@ export async function signSetDelegate(
   return { on: input.on, deadline: deadline.toString(), signature };
 }
 
-export async function signReply(w: Wallet, cfg: ApiConfig, input: { knockId: Hex; text: string }): Promise<ReplyBody> {
-  ownerOf(w);
+export async function signReply(w: Wallet, cfg: ApiConfig, input: { knockId: Hex; text: string; owner?: Address }): Promise<ReplyBody> {
+  await ownerOf(w, input.owner);
   const { chainId, contract } = targetFor("reply", cfg);
   await onChain(w, chainId);
   const signature = await w.signTypedData(replyTypedData({ chainId, contract, knockId: input.knockId, text: input.text }));
   return { text: input.text, signature };
 }
 
-export async function signJunk(w: Wallet, cfg: ApiConfig, input: { knockId: Hex }): Promise<JunkBody> {
-  ownerOf(w);
+export async function signJunk(w: Wallet, cfg: ApiConfig, input: { knockId: Hex; owner?: Address }): Promise<JunkBody> {
+  await ownerOf(w, input.owner);
   const { chainId, contract } = targetFor("junk", cfg);
   await onChain(w, chainId);
   const signature = await w.signTypedData(junkTypedData({ chainId, contract, knockId: input.knockId }));

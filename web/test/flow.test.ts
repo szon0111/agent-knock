@@ -101,3 +101,36 @@ describe("signing flows", () => {
     expect(e.code).toBe("no_wallet");
   });
 });
+
+// Final review Important 1: after a reload wagmi is disconnected until connect() or reconnect().
+describe("connection and account before signing", () => {
+  function lazyWallet(account: Address = OWNER) {
+    let connected = false;
+    const log: string[] = [];
+    const w: Wallet = {
+      address: () => (connected ? account : undefined),
+      chainId: () => (connected ? 133 : undefined),
+      connect: async () => { log.push("connect"); connected = true; },
+      switchChain: async (id) => { log.push(`switch:${id}`); },
+      signTypedData: async () => { log.push("sign"); return "0xsig" as Hex; },
+      signMessage: async () => "0xmsg" as Hex,
+      readNonce: async () => 0n,
+    };
+    return { w, log };
+  }
+
+  test("a wallet that is not connected is connected first, then signs", async () => {
+    const { w, log } = lazyWallet();
+    await signReply(w, cfg, { knockId: `0x${"11".repeat(32)}`, text: "x", owner: OWNER });
+    expect(log).toEqual(["connect", "sign"]);
+  });
+
+  test("a different account than the inbox owner is refused before any signature", async () => {
+    const { w, log } = lazyWallet(DELEGATE);
+    const e = await signJunk(w, cfg, { knockId: `0x${"11".repeat(32)}`, owner: OWNER }).catch((x) => x);
+    expect(e).toBeInstanceOf(FlowError);
+    expect(e.code).toBe("wrong_account");
+    expect(e.message).toContain(OWNER);
+    expect(log).not.toContain("sign");
+  });
+});

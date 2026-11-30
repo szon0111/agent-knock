@@ -37,8 +37,8 @@ export function InboxPage() {
     try {
       await api.logout();
     } finally {
-      qc.removeQueries({ queryKey: ["inbox"] });
-      refresh();
+      // resetQueries drops the data and refetches, so the mounted page shows the 401 sign-in view.
+      await qc.resetQueries({ queryKey: ["inbox"] });
     }
   }
 
@@ -68,13 +68,13 @@ export function InboxPage() {
         <button type="button" onClick={signOut} className="text-sm underline">Sign out</button>
       </div>
       <TermsForm owner={data.owner} wallet={wallet} />
-      <DelegateSwitch wallet={wallet} delegateAddress={data.delegateAddress} on={data.delegateOn} onDone={refresh} />
+      <DelegateSwitch owner={data.owner} wallet={wallet} delegateAddress={data.delegateAddress} on={data.delegateOn} onDone={refresh} />
       <NoteForm initial={data.note} />
       <section className="space-y-2">
         <h2 className="font-semibold">Knocks</h2>
         {data.knocks.length === 0 ? <p className="text-sm">No knocks yet.</p> : (
           <ul className="space-y-3">
-            {data.knocks.map((k) => <KnockCard key={k.knockId} k={k} wallet={wallet} onDone={refresh} />)}
+            {data.knocks.map((k) => <KnockCard key={k.knockId} k={k} owner={data.owner} wallet={wallet} onDone={refresh} />)}
           </ul>
         )}
       </section>

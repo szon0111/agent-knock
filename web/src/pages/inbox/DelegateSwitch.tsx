@@ -5,7 +5,7 @@ import { signSetDelegate, type Wallet } from "../../sign/flow";
 import { messageOf } from "./errors";
 
 export function DelegateSwitch(
-  { wallet, delegateAddress, on, onDone }: { wallet: Wallet; delegateAddress: Address | null; on: boolean; onDone: () => void },
+  { owner, wallet, delegateAddress, on, onDone }: { owner: Address; wallet: Wallet; delegateAddress: Address | null; on: boolean; onDone: () => void },
 ) {
   const { api, cfg } = useApp();
   const [status, setStatus] = useState<string | null>(null);
@@ -16,7 +16,7 @@ export function DelegateSwitch(
     setStatus(null);
     setBusy(true);
     try {
-      const body = await signSetDelegate(wallet, cfg, { on: !on, delegateAddress });
+      const body = await signSetDelegate(wallet, cfg, { on: !on, delegateAddress, owner });
       const r = await api.setDelegate(body);
       setStatus(`Sent. Transaction ${r.txHash}.`);
       onDone();

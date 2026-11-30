@@ -144,4 +144,53 @@ describe("InboxPage", () => {
     expect(screen.getByRole("button", { name: /turn on/i }).hasAttribute("disabled")).toBe(true);
     expect(log).toEqual([]);
   });
+
+  // Final review Important 1: the signed-in view works after a reload, when the wallet starts disconnected.
+  test("after a reload, Reply connects the wallet first and then signs", async () => {
+    let connected = false;
+    const log: string[] = [];
+    const w: Wallet = {
+      address: () => (connected ? OWNER : undefined),
+      chainId: () => (connected ? 133 : undefined),
+      connect: async () => { log.push("connect"); connected = true; },
+      switchChain: async (id) => { log.push(`switch:${id}`); },
+      signTypedData: async () => { log.push("sign"); return "0xsig" as Hex; },
+      signMessage: async () => "0xmsg" as Hex,
+      readNonce: async () => 0n,
+    };
+    const sent: unknown[] = [];
+    renderWith(<InboxPage />, {
+      wallet: w,
+      api: { inbox: async () => inbox(), terms: termsApi, reply: async (id: string, b: unknown) => { sent.push(id, b); return { txHash: "0xtx" as Hex }; } },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /reply and refund/i }));
+    await waitFor(() => expect(sent.length).toBe(2));
+    expect(log).toEqual(["connect", "sign"]);
+  });
+
+  test("a wallet on another account is told to switch account, and no API is called", async () => {
+    const other = { ...wallet().w, address: () => "0x00000000000000000000000000000000000000f6" as Address };
+    let junked = false;
+    renderWith(<InboxPage />, { wallet: other, api: { inbox: async () => inbox(), terms: termsApi, junk: async () => { junked = true; return { txHash: "0x" as Hex }; } } });
+    fireEvent.click(await screen.findByRole("button", { name: /junk/i }));
+    expect(await screen.findByText(/switch your wallet to account/i)).toBeTruthy();
+    expect(junked).toBe(false);
+  });
+
+  // Final review Important 2: Sign out must clear the inbox from the screen.
+  test("Sign out shows the sign-in view and no message text", async () => {
+    let signedIn = true;
+    renderWith(<InboxPage />, {
+      wallet: wallet().w,
+      api: {
+        inbox: async () => { if (!signedIn) throw new ApiError(401, "not_signed_in", "Sign in first."); return inbox(); },
+        logout: async () => { signedIn = false; return {}; },
+        terms: termsApi,
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /sign out/i }));
+    expect(await screen.findByRole("button", { name: /sign in/i })).toBeTruthy();
+    expect(screen.queryByText("Asks about pricing")).toBeNull();
+  });
+
 });

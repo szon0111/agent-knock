@@ -1,11 +1,12 @@
 import { useState } from "react";
+import type { Address } from "viem";
 import { useApp } from "../../app/context";
 import type { InboxKnock } from "../../api/types";
 import { signJunk, signReply, type Wallet } from "../../sign/flow";
 import { formatToken, formatUnix } from "../../ui/format";
 import { messageOf } from "./errors";
 
-export function KnockCard({ k, wallet, onDone }: { k: InboxKnock; wallet: Wallet; onDone: () => void }) {
+export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: Address; wallet: Wallet; onDone: () => void }) {
   const { api, cfg } = useApp();
   const [text, setText] = useState(k.draft ?? "");
   const [status, setStatus] = useState<string | null>(null);
@@ -25,8 +26,8 @@ export function KnockCard({ k, wallet, onDone }: { k: InboxKnock; wallet: Wallet
     }
   }
 
-  const reply = () => run(async () => api.reply(k.knockId, await signReply(wallet, cfg, { knockId: k.knockId, text })));
-  const junk = () => run(async () => api.junk(k.knockId, await signJunk(wallet, cfg, { knockId: k.knockId })));
+  const reply = () => run(async () => api.reply(k.knockId, await signReply(wallet, cfg, { knockId: k.knockId, text, owner })));
+  const junk = () => run(async () => api.junk(k.knockId, await signJunk(wallet, cfg, { knockId: k.knockId, owner })));
 
   return (
     <li className="space-y-2 rounded border p-3">

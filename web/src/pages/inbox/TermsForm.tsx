@@ -29,7 +29,7 @@ export function TermsForm({ owner, wallet }: { owner: Address; wallet: Wallet })
     }
     setBusy(true);
     try {
-      const body = await signSetTerms(wallet, cfg, { amountUsd, replyWindow: BigInt(window), active });
+      const body = await signSetTerms(wallet, cfg, { amountUsd, replyWindow: BigInt(window), active, owner });
       const r = await api.setTerms(body);
       setStatus(`Terms sent. Transaction ${r.txHash}.`);
       await current.refetch();

@@ -33,7 +33,9 @@ contract KnockBond is EIP712, ReentrancyGuard {
     mapping(address => address) public delegateOf;
     mapping(address => uint256) public nonces;
     mapping(bytes32 => Knock) public knocks;
-    mapping(address => Record) private _records;
+    /// owner => payer => record. Keyed per inbox: replied and junked rise only by that owner's
+    /// (or delegate's) signature, so a stranger cannot mark a sender as junk in another inbox.
+    mapping(address => mapping(address => Record)) private _records;
 
     event TermsSet(address indexed owner, uint64 amountUsd, uint64 replyWindow, bool active);
     event DelegateSet(address indexed owner, address delegate);
@@ -87,8 +89,12 @@ contract KnockBond is EIP712, ReentrancyGuard {
         return (t.amountUsd, t.replyWindow, t.active);
     }
 
-    function recordOf(address payer) external view returns (uint64 replied, uint64 junked, uint64 expired) {
-        Record memory r = _records[payer];
+    function recordOf(address owner, address payer)
+        external
+        view
+        returns (uint64 replied, uint64 junked, uint64 expired)
+    {
+        Record memory r = _records[owner][payer];
         return (r.replied, r.junked, r.expired);
     }
 
@@ -208,7 +214,7 @@ contract KnockBond is EIP712, ReentrancyGuard {
         bytes32 structHash = keccak256(abi.encode(JUNK_TYPEHASH, knockId));
         if (ECDSA.recover(_hashTypedDataV4(structHash), signature) != k.owner) revert NotAuthorized();
         k.state = State.Forfeited;
-        _records[k.payer].junked++;
+        _records[k.owner][k.payer].junked++;
         IERC20(k.token).safeTransfer(k.owner, k.amount);
         emit Junked(knockId);
     }
@@ -218,7 +224,7 @@ contract KnockBond is EIP712, ReentrancyGuard {
         if (k.state != State.Held) revert BadState();
         if (block.timestamp <= k.replyBy) revert TooEarly();
         k.state = State.Refunded;
-        _records[k.payer].expired++;
+        _records[k.owner][k.payer].expired++;
         IERC20(k.token).safeTransfer(k.payer, k.amount);
         emit Expired(knockId);
     }
@@ -239,7 +245,7 @@ contract KnockBond is EIP712, ReentrancyGuard {
 
     function _refund(bytes32 knockId, Knock storage k, bytes32 replyHash, address by) internal {
         k.state = State.Refunded;
-        _records[k.payer].replied++;
+        _records[k.owner][k.payer].replied++;
         IERC20(k.token).safeTransfer(k.payer, k.amount);
         emit Replied(knockId, replyHash, by);
     }

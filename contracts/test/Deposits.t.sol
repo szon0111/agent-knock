@@ -93,7 +93,7 @@ contract DepositsTest is Base {
         bond.refundShort(owner, payer, address(usdc), AMOUNT, WINDOW, MSG, NONCE);
         assertEq(usdc.balanceOf(payer), 500);
         assertEq(uint8(_state(id)), uint8(KnockBond.State.None));
-        (uint64 r, uint64 j, uint64 e) = bond.recordOf(payer);
+        (uint64 r, uint64 j, uint64 e) = bond.recordOf(owner, payer);
         assertEq(r + j + e, 0);
     }
 

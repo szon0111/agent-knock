@@ -30,7 +30,7 @@ contract OutcomesTest is Base {
         bond.reply(id, RH);
         assertEq(usdc.balanceOf(payer), AMOUNT);
         assertEq(uint8(_state(id)), uint8(KnockBond.State.Refunded));
-        (uint64 r,,) = bond.recordOf(payer);
+        (uint64 r,,) = bond.recordOf(owner, payer);
         assertEq(r, 1);
     }
 
@@ -91,7 +91,7 @@ contract OutcomesTest is Base {
         bond.junkBySig(id, ownerSig);
         assertEq(usdc.balanceOf(owner), AMOUNT);
         assertEq(uint8(_state(id)), uint8(KnockBond.State.Forfeited));
-        (, uint64 j,) = bond.recordOf(payer);
+        (, uint64 j,) = bond.recordOf(owner, payer);
         assertEq(j, 1);
     }
 
@@ -150,7 +150,7 @@ contract OutcomesTest is Base {
         vm.prank(stranger);
         bond.expire(id);
         assertEq(usdc.balanceOf(payer), AMOUNT);
-        (,, uint64 e) = bond.recordOf(payer);
+        (,, uint64 e) = bond.recordOf(owner, payer);
         assertEq(e, 1);
     }
 
@@ -217,7 +217,22 @@ contract OutcomesTest is Base {
         vm.warp(_replyBy(c) + 1);
         bond.expire(c);
 
-        (uint64 r, uint64 j, uint64 e) = bond.recordOf(payer);
+        (uint64 r, uint64 j, uint64 e) = bond.recordOf(owner, payer);
         assertEq(r, 1); assertEq(j, 1); assertEq(e, 1);
+    }
+
+    function test_recordIsPerOwner_strangerCannotJunkSenderInOtherInbox() public {
+        // A stranger makes a knock naming itself as owner and our payer as payer, then junks it.
+        bytes32 n = bytes32(uint256(9));
+        bytes32 id = bond.knockIdOf(stranger, payer, address(usdc), 1, WINDOW, MSG, n);
+        usdc.mint(bond.depositAddress(id), 1);
+        bond.open(stranger, payer, address(usdc), 1, WINDOW, MSG, n);
+        bytes memory sig = _sign(STRANGER_PK, keccak256(abi.encode(bond.JUNK_TYPEHASH(), id)));
+        bond.junkBySig(id, sig);
+
+        (, uint64 jOwner,) = bond.recordOf(owner, payer);
+        (, uint64 jStranger,) = bond.recordOf(stranger, payer);
+        assertEq(jOwner, 0);
+        assertEq(jStranger, 1);
     }
 }

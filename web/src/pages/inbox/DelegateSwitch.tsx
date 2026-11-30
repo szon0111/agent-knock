@@ -1,14 +1,18 @@
+import { Power, PowerOff } from "lucide-react";
 import { useState } from "react";
 import type { Address } from "viem";
+import { MICRO_LABEL, Panel, StatusPill } from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import { useApp } from "../../app/context";
 import { signSetDelegate, type Wallet } from "../../sign/flow";
+import { OutcomeText, type Outcome } from "../../ui/status";
 import { messageOf } from "./errors";
 
 export function DelegateSwitch(
   { owner, wallet, delegateAddress, on, onDone }: { owner: Address; wallet: Wallet; delegateAddress: Address | null; on: boolean; onDone: () => void },
 ) {
   const { api, cfg } = useApp();
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);
 
   async function toggle() {
@@ -18,31 +22,36 @@ export function DelegateSwitch(
     try {
       const body = await signSetDelegate(wallet, cfg, { on: !on, delegateAddress, owner });
       const r = await api.setDelegate(body);
-      setStatus(`Sent. Transaction ${r.txHash}.`);
+      setStatus({ text: `Sent. Transaction ${r.txHash}.`, ok: true });
       onDone();
     } catch (err) {
-      setStatus(messageOf(err));
+      setStatus({ text: messageOf(err), ok: false });
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="space-y-2">
-      <h2 className="font-semibold">Receiving agent</h2>
-      <p className="text-sm">
-        When this is on, your agent may answer routine knocks and refund them itself. It can never keep a deposit.
+    <Panel title="Receiving agent" subtitle={<StatusPill tone={on ? "ok" : "muted"}>{on ? "on" : "off"}</StatusPill>}>
+      <div className="space-y-3">
+        <p className="text-muted-foreground text-sm">
+          When this is on, your agent may answer routine knocks and refund them itself. It can never keep a deposit.
+        </p>
         {delegateAddress ? (
-          <>Agent address: <span className="break-all font-mono">{delegateAddress}</span></>
+          <div>
+            <p className={MICRO_LABEL}>Agent address:</p>
+            <p className="mt-1 break-all font-mono text-xs">{delegateAddress}</p>
+          </div>
         ) : null}
-      </p>
-      {/* B3: the server has no DELEGATE_MASTER_SECRET, so there is no agent address to sign. */}
-      {delegateAddress ? null : <p className="text-sm">Delegate not configured on this server</p>}
-      <p className="text-sm">Now: {on ? "on" : "off"}.</p>
-      <button type="button" disabled={busy || !delegateAddress} onClick={toggle} className="rounded border px-3 py-1 text-sm disabled:opacity-50">
-        {on ? "Turn off" : "Turn on"}
-      </button>
-      {status ? <p className="text-sm">{status}</p> : null}
-    </section>
+        {/* B3: the server has no DELEGATE_MASTER_SECRET, so there is no agent address to sign. */}
+        {delegateAddress ? null : <p className="text-status-warn-text text-sm">Delegate not configured on this server</p>}
+        <p className="text-sm">Now: {on ? "on" : "off"}.</p>
+        <Button type="button" variant={on ? "outline" : "default"} disabled={busy || !delegateAddress} onClick={toggle}>
+          {on ? <PowerOff /> : <Power />}
+          {on ? "Turn off" : "Turn on"}
+        </Button>
+        <OutcomeText outcome={status} />
+      </div>
+    </Panel>
   );
 }

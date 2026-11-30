@@ -1,1 +1,117 @@
+/* The look of aobpro.com (apps/web/src/index.css), light theme only.
+   Token values are copied as they are; copied from dol-treasury-agent/web (see that repo's docs/aobpro-design-handover.md). */
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --font-heading: var(--font-sans);
+
+  /* Brand: blue #3F63C8 (--primary), deep blue #2A4699 (--ring), terracotta #D97757 (sparing highlights). */
+  --brand-accent: oklch(0.6724 0.1308 38.76);
+  --brand-accent-foreground: oklch(0.99 0 0);
+  --surface-ink: oklch(0.2109 0.0246 269.98);
+  --surface-ink-foreground: oklch(0.97 0.005 264);
+
+  /* Status. The -text tones are for small text on a /10 tint (WCAG AA). */
+  --status-ok: oklch(0.6214 0.1517 153.94);
+  --status-warn: oklch(0.6627 0.1414 70.06);
+  --status-ok-text: oklch(0.5 0.14 154);
+  --status-warn-text: oklch(0.53 0.12 70);
+
+  --background: oklch(0.995 0.002 264);
+  --foreground: oklch(0.13 0.02 264);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.13 0.02 264);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.13 0.02 264);
+  --primary: oklch(0.5285 0.1625 266.18);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.96 0.01 264);
+  --secondary-foreground: oklch(0.25 0.02 264);
+  --muted: oklch(0.96 0.008 264);
+  --muted-foreground: oklch(0.44 0.02 264);
+  --accent: oklch(0.94 0.03 200);
+  --accent-foreground: oklch(0.25 0.08 200);
+  --destructive: oklch(0.5918 0.1811 27.94);
+  --border: oklch(0.91 0.01 264);
+  --input: oklch(0.91 0.01 264);
+  --ring: oklch(0.4225 0.14 266.36);
+  --radius: 0.5rem;
+  --ink-3: color-mix(in oklab, var(--muted-foreground) 72%, transparent);
+}
+
+@theme inline {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-foreground: var(--brand-accent-foreground);
+  --color-surface-ink: var(--surface-ink);
+  --color-surface-ink-foreground: var(--surface-ink-foreground);
+  --color-status-ok: var(--status-ok);
+  --color-status-warn: var(--status-warn);
+  --color-status-ok-text: var(--status-ok-text);
+  --color-status-warn-text: var(--status-warn-text);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-ink-3: var(--ink-3);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --shadow-border:
+    0px 0px 0px 1px rgba(0, 0, 0, 0.06), 0px 1px 2px -1px rgba(0, 0, 0, 0.06), 0px 2px 4px 0px rgba(0, 0, 0, 0.04);
+  --shadow-border-hover:
+    0px 0px 0px 1px rgba(0, 0, 0, 0.08), 0px 1px 2px -1px rgba(0, 0, 0, 0.08), 0px 2px 4px 0px rgba(0, 0, 0, 0.06);
+}
+
+/* One heading voice: Inter 800, tight tracking. */
+@utility font-heading {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* Money is always JetBrains Mono with tabular digits. */
+@utility font-money {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+}

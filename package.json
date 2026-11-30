@@ -1,0 +1,5 @@
+{
+  "name": "agent-knock",
+  "private": true,
+  "workspaces": ["server"]
+}

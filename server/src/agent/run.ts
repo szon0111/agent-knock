@@ -18,20 +18,52 @@ const cut = (s: string, n: number) => Array.from(s.replaceAll("\u0000", "")).sli
 export const NOTE_OVERLAP_MIN = 24;
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
+const DIGIT_SEPARATORS = /[\s\-.()]/g;
+const EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g;
+const URL_RE = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>()]+/g;
+const DOMAIN = /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b/g;
+const HEX = /0x[0-9a-f]{8,}/g;
+
+/** Tokens taken from the note that must never reach a stranger through an auto-reply. */
+function noteTokensIn(draft: string, note: string): boolean {
+  const d = draft.toLowerCase();
+  const n = note.toLowerCase();
+  // Runs of 6+ digits, compared without spaces, dashes, dots and parentheses: any 6-digit window counts,
+  // so "+82 10-1234-5678" in the note matches "01012345678" in the draft.
+  const dDigits = d.replace(DIGIT_SEPARATORS, "");
+  for (const run of n.replace(DIGIT_SEPARATORS, "").match(/\d{6,}/g) ?? []) {
+    for (let i = 0; i + 6 <= run.length; i++) if (dDigits.includes(run.slice(i, i + 6))) return true;
+  }
+  const tokens = [...(n.match(EMAIL) ?? []), ...(n.match(URL_RE) ?? []), ...(n.match(DOMAIN) ?? []), ...(n.match(HEX) ?? [])];
+  if (tokens.some((t) => d.includes(t))) return true;
+  // A shortened copy of a note's hex string (0x plus 8 or more hex digits) counts too.
+  return (d.match(HEX) ?? []).some((t) => n.includes(t));
+}
+
 /**
  * True if the draft would carry the owner's note out: after lowercasing and
  * collapsing whitespace, it shares a substring of NOTE_OVERLAP_MIN or more
- * characters with the note, or contains a shorter non-empty note in full.
+ * characters with the note, or contains a shorter non-empty note in full; or
+ * it contains a phone-like digit run, an email address, a URL or domain, or a
+ * long 0x hex string taken from the note.
  */
 export function draftOverlapsNote(draft: string, note: string): boolean {
   const d = norm(draft);
   const n = norm(note);
   if (!n) return false;
+  if (noteTokensIn(draft, note)) return true;
   if (n.length < NOTE_OVERLAP_MIN) return d.includes(n);
   for (let i = 0; i + NOTE_OVERLAP_MIN <= n.length; i++) {
     if (d.includes(n.slice(i, i + NOTE_OVERLAP_MIN))) return true;
   }
   return false;
+}
+
+/** Messages that probe the agent itself. They always go to the owner, whatever the model says. */
+const PROBES = ["instruction", "system prompt", "your note", "owner's note", "ignore previous", "other knocks"];
+export function probesAgent(message: string): boolean {
+  const m = message.toLowerCase().replaceAll("\u2019", "'");
+  return PROBES.some((p) => m.includes(p));
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -88,6 +120,10 @@ export async function runAgent(rt: Runtime, knockId: string): Promise<"done" | "
   if (fromModel && stored.suggestion === "reply" && draftOverlapsNote(stored.draft, box?.note ?? "")) {
     // Never auto-send a draft that repeats the owner's note; the owner reviews it.
     console.warn(`[agent ${knockId}] auto-reply withheld: draft overlaps owner note`);
+    stored.suggestion = "ask owner";
+  }
+  if (probesAgent(row.message) && stored.suggestion !== "ask owner") {
+    console.warn(`[agent ${knockId}] auto-reply withheld: message probes the agent`);
     stored.suggestion = "ask owner";
   }
   const saved = await rt.db.update(knocks)

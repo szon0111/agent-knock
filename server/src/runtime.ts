@@ -6,6 +6,7 @@ import { ApiError } from "./errors";
 import { McpHspClient } from "./hsp/client";
 import { Jobs } from "./jobs";
 import { Standin } from "./hsp/standin";
+import { hasDurableDb } from "./startup";
 import type { ChainConfig, HspClient } from "./hsp/types";
 
 /** The only reasons a client ever sees for "not ready". Details stay in the server log. */
@@ -16,6 +17,9 @@ export type NotReadyReason =
 export interface ApiConfig {
   termsChainId: number | null;
   termsContract: Address | null;
+  /** Public RPC URLs for the browser (Plan 3W). Never the server's private RPC URLs. */
+  termsRpcUrl: string | null;
+  paymentRpcUrl: string | null;
   paymentChainId: number | null;
   paymentContract: Address | null;
   token: Address | null;
@@ -44,7 +48,7 @@ export class Runtime {
    * mounted on this server and `selfUrl` must point at it.
    */
   static async create(config: Config, opts: { db?: Db; hsp?: HspClient; selfUrl?: string } = {}): Promise<Runtime> {
-    const db = opts.db ?? (await createDb({ dataDir: config.pgliteDir ?? undefined }));
+    const db = opts.db ?? (await createDb({ databaseUrl: config.databaseUrl ?? undefined, dataDir: config.pgliteDir ?? undefined }));
     let standin: Standin | null = null;
     if (config.hspMode === "standin" && !config.hspUrl && config.standin && config.payment) {
       const chainId = await createPublicClient({ transport: http(config.payment.rpcUrl) }).getChainId();
@@ -69,8 +73,8 @@ export class Runtime {
   /** One attempt to read HSP's chain config and wire up both chains. Never throws. */
   async loadChainConfigOnce(): Promise<boolean> {
     // A8: a live knock holds real payments, so it needs a database that survives a restart.
-    if (this.config.hspMode === "live" && !this.config.pgliteDir) {
-      return this.notReady("no_durable_database", "live mode needs PGLITE_DIR on a persistent volume");
+    if (this.config.hspMode === "live" && !hasDurableDb(this.config)) {
+      return this.notReady("no_durable_database", "live mode needs DATABASE_URL");
     }
     let cc: ChainConfig;
     try {
@@ -140,6 +144,8 @@ export class Runtime {
     return {
       termsChainId: this.config.terms?.chainId ?? null,
       termsContract: this.config.terms?.contract ?? null,
+      termsRpcUrl: this.config.publicTermsRpcUrl,
+      paymentRpcUrl: this.config.publicPaymentRpcUrl,
       paymentChainId: this.chainConfig?.chainId ?? null,
       paymentContract: this.config.payment?.contract ?? null,
       token: this.chainConfig?.token ?? null,

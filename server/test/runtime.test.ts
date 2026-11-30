@@ -35,7 +35,7 @@ test("ready with the stand-in: /api/config shows both chains and the token", asy
     expect(h.runtime.isReady()).toBe(true);
     const r = await h.request("/api/config");
     expect(await r.json()).toEqual({
-      termsChainId: 31337, termsContract: h.fx.bond, paymentChainId: 31337, paymentContract: h.fx.bond,
+      termsChainId: 31337, termsContract: h.fx.bond, termsRpcUrl: null, paymentRpcUrl: null, paymentChainId: 31337, paymentContract: h.fx.bond,
       token: h.fx.token, decimals: 6, hspMode: "standin", ready: true, notReadyReason: null,
     });
   } finally {
@@ -79,6 +79,27 @@ test("live mode on an in-memory database stays not ready (A8)", async () => {
     expect(h.runtime.config.pgliteDir).toBeNull();
     expect(h.runtime.isReady()).toBe(false);
     expect(h.runtime.notReadyReason).toBe("no_durable_database");
+  } finally {
+    await h.stop();
+  }
+});
+
+test("live mode with DATABASE_URL passes the durable-database check (A8)", async () => {
+  const h = await harness({ env: { HSP_MODE: "live", DATABASE_URL: "postgres://unused@127.0.0.1:1/x" } });
+  try {
+    expect(h.runtime.notReadyReason).not.toBe("no_durable_database");
+  } finally {
+    await h.stop();
+  }
+});
+
+test("/api/config never shows the private RPC URLs", async () => {
+  const h = await harness({ env: { PUBLIC_TERMS_RPC_URL: "https://public.example" } });
+  try {
+    const body = await (await h.request("/api/config")).json();
+    expect(body.termsRpcUrl).toBe("https://public.example");
+    expect(body.paymentRpcUrl).toBeNull();
+    expect(JSON.stringify(body)).not.toContain(h.anvil.rpcUrl);
   } finally {
     await h.stop();
   }

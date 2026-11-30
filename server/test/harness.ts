@@ -37,6 +37,10 @@ export async function harness(opts: HarnessOptions = {}) {
     PAYMENT_RPC_URL: anvil.rpcUrl,
     PAYMENT_CONTRACT: fx.bond,
     RELAYER_PRIVATE_KEY: ANVIL_KEYS.relayer,
+    PUBLIC_ORIGIN: "http://localhost",
+    SESSION_SECRET: "test-session-secret-0123456789abcdef",
+    DELEGATE_MASTER_SECRET: `0x${"11".repeat(32)}`,
+    RELAY_PER_OWNER_PER_DAY: "1000",
     ...opts.env,
   };
   const runtime = await Runtime.create(loadConfig(env), { db });

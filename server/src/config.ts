@@ -22,6 +22,23 @@ export interface Config {
   sweepMs: number;
   cartTtlMs: number;
   pgliteDir: string | null;
+  /** RPC URLs the browser may use. Never the private TERMS_RPC_URL / PAYMENT_RPC_URL, which can carry API keys. */
+  publicTermsRpcUrl: string | null;
+  publicPaymentRpcUrl: string | null;
+  /** Neon (or any Postgres) connection string. Every deployed server sets it. */
+  databaseUrl: string | null;
+  /** The site's own origin, for SIWE domain/uri checks and the Origin guard. */
+  publicOrigin: string;
+  /** Signs the session cookie. At least 32 characters. */
+  sessionSecret: string | null;
+  /** HKDF input for the per-inbox delegate keys. At least 32 bytes, 0x-hex. */
+  delegateMasterSecret: Hex | null;
+  relayPerOwnerPerDay: number;
+  agentModel: string;
+  /** True when ANTHROPIC_API_KEY is set. The key itself is read by the SDK, never stored here. */
+  agentEnabled: boolean;
+  agentTimeoutMs: number;
+  reconcileMs: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -61,6 +78,19 @@ export function loadConfig(env: Env): Config {
     return BigInt(v);
   };
 
+  const sessionSecret = env.SESSION_SECRET || null;
+  if (sessionSecret !== null && sessionSecret.length < 32) throw new ConfigError("SESSION_SECRET must be at least 32 characters");
+  const master = env.DELEGATE_MASTER_SECRET || null;
+  if (master !== null && (!isHex(master) || master.length < 66)) {
+    throw new ConfigError("DELEGATE_MASTER_SECRET must be 0x-hex of at least 32 bytes");
+  }
+  const publicOrigin = env.PUBLIC_ORIGIN || "http://localhost";
+  try {
+    new URL(publicOrigin);
+  } catch {
+    throw new ConfigError("PUBLIC_ORIGIN must be a URL such as https://agent-knock.fly.dev");
+  }
+
   const termsContract = address("TERMS_CONTRACT");
   const paymentContract = address("PAYMENT_CONTRACT");
   const standinToken = address("STANDIN_TOKEN");
@@ -84,5 +114,16 @@ export function loadConfig(env: Env): Config {
     sweepMs: num("SWEEP_MS", 30_000),
     cartTtlMs: num("CART_TTL_MS", 30 * 60_000),
     pgliteDir: env.PGLITE_DIR || null,
+    publicTermsRpcUrl: env.PUBLIC_TERMS_RPC_URL || null,
+    publicPaymentRpcUrl: env.PUBLIC_PAYMENT_RPC_URL || null,
+    databaseUrl: env.DATABASE_URL || null,
+    publicOrigin: new URL(publicOrigin).origin,
+    sessionSecret,
+    delegateMasterSecret: master as Hex | null,
+    relayPerOwnerPerDay: num("RELAY_PER_OWNER_PER_DAY", 5),
+    agentModel: env.AGENT_MODEL || "claude-opus-5-5",
+    agentEnabled: !!env.ANTHROPIC_API_KEY,
+    agentTimeoutMs: num("AGENT_TIMEOUT_MS", 60_000),
+    reconcileMs: num("RECONCILE_MS", 300_000),
   };
 }

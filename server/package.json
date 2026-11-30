@@ -8,15 +8,18 @@
   },
   "dependencies": {
     "@agent-knock/shared": "workspace:*",
-    "@electric-sql/pglite": "0.6.1",
+    "@anthropic-ai/sdk": "1.14.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "drizzle-orm": "0.45.4",
     "hono": "^4.13.23",
+    "postgres": "4.2.0",
     "viem": "2.58.8",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
     "bun-types": "^1.4.5",
+    "drizzle-kit": "0.31.11",
     "typescript": "^7.0.2"
   }
 }

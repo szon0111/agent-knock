@@ -1,4 +1,4 @@
-import { boolean, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 
 export const KNOCK_STATES = [
   "created", "quoted", "finalized", "submitted", "held", "replied", "junked", "expired", "failed", "refunded_short",
@@ -6,6 +6,13 @@ export const KNOCK_STATES = [
 export type KnockState = (typeof KNOCK_STATES)[number];
 /** States an owner may see: the deposit was opened on-chain. */
 export const DELIVERED_STATES: KnockState[] = ["held", "replied", "junked", "expired"];
+
+/** A reply that was relayed or is about to be. The stored reply text is the one whose hash is on-chain. */
+export interface ReplyCandidate {
+  text: string;
+  hash: string;
+  source: "owner" | "agent";
+}
 
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -54,9 +61,14 @@ export const knocks = pgTable("knocks", {
   agentSummary: text("agent_summary"),
   agentSuggestion: text("agent_suggestion"),
   agentDraft: text("agent_draft"),
-  replyCandidates: jsonb("reply_candidates").notNull().default([]),
+  replyCandidates: jsonb("reply_candidates").$type<ReplyCandidate[]>().notNull().default([]),
   createdAt: ts("created_at").notNull().defaultNow(),
-});
+}, (t) => [
+  index("knocks_owner_idx").on(t.owner),
+  index("knocks_state_idx").on(t.state),
+  index("knocks_ip_created_idx").on(t.ip, t.createdAt),
+  index("knocks_payer_idx").on(t.payer),
+]);
 
 export const hspEvents = pgTable("hsp_events", {
   id: serial("id").primaryKey(),
@@ -67,6 +79,31 @@ export const hspEvents = pgTable("hsp_events", {
   error: text("error"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
+
+/** One row per SIWE nonce. Single-use, valid for 10 minutes. */
+export const authNonces = pgTable("auth_nonces", {
+  nonce: text("nonce").primaryKey(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  usedAt: ts("used_at"),
+});
+
+/** An owner's session. The cookie carries the signed session ID; logout revokes the row. */
+export const sessions = pgTable("sessions", {
+  id: text("id").primaryKey(),
+  owner: text("owner").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  revokedAt: ts("revoked_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+/** Terms and delegate relays, for RELAY_PER_OWNER_PER_DAY. */
+export const relays = pgTable("relays", {
+  id: serial("id").primaryKey(),
+  owner: text("owner").notNull(),
+  kind: text("kind").$type<"terms" | "delegate">().notNull(),
+  txHash: text("tx_hash").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [index("relays_owner_created_idx").on(t.owner, t.createdAt)]);
 
 export type Knock = typeof knocks.$inferSelect;
 export type NewKnock = typeof knocks.$inferInsert;

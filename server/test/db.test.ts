@@ -29,3 +29,15 @@ test("prepared is stored as text, so its JSON key order survives (A5)", async ()
   const row = await transition(db, "0x02", ["quoted"], "quoted");
   expect(row?.prepared).toBe(prepared);
 });
+
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { MIGRATIONS_DIR } from "../src/db";
+import { authNonces, relays, sessions } from "../src/db/schema";
+
+test("migrations create every table and run twice without error", async () => {
+  const db = await createDb();
+  await migrate(db as never, { migrationsFolder: MIGRATIONS_DIR });
+  expect(await db.select().from(authNonces)).toEqual([]);
+  expect(await db.select().from(sessions)).toEqual([]);
+  expect(await db.select().from(relays)).toEqual([]);
+});

@@ -34,6 +34,12 @@ abstract contract Base is Test {
         return bond.knockIdOf(owner, payer, token, amount, WINDOW, MSG, NONCE);
     }
 
+    function _openDefault() internal returns (bytes32 id) {
+        id = _id(address(usdc), AMOUNT);
+        usdc.mint(bond.depositAddress(id), AMOUNT);
+        bond.open(owner, payer, address(usdc), AMOUNT, WINDOW, MSG, NONCE);
+    }
+
     function _sign(uint256 pk, bytes32 structHash) internal view returns (bytes memory) {
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, bond.hashTypedData(structHash));
         return abi.encodePacked(r, s, v);

@@ -84,6 +84,11 @@ contract KnockBond is EIP712, ReentrancyGuard {
         return (t.amountUsd, t.replyWindow, t.active);
     }
 
+    function recordOf(address payer) external view returns (uint64 replied, uint64 junked, uint64 expired) {
+        Record memory r = _records[payer];
+        return (r.replied, r.junked, r.expired);
+    }
+
     // ---------- terms and delegates ----------
 
     function setTerms(uint64 amountUsd, uint64 replyWindow, bool active) external {
@@ -118,7 +123,68 @@ contract KnockBond is EIP712, ReentrancyGuard {
         _setDelegate(owner, delegate);
     }
 
+    // ---------- deposits ----------
+
+    function open(
+        address owner,
+        address payer,
+        address token,
+        uint256 amount,
+        uint64 replyWindow,
+        bytes32 messageHash,
+        bytes32 nonce
+    ) external nonReentrant returns (bytes32 knockId) {
+        _checkParams(owner, payer, amount);
+        knockId = knockIdOf(owner, payer, token, amount, replyWindow, messageHash, nonce);
+        if (knocks[knockId].state != State.None) revert BadState();
+
+        uint256 before = IERC20(token).balanceOf(address(this));
+        _vault(knockId).sweep(IERC20(token), address(this));
+        uint256 received = IERC20(token).balanceOf(address(this)) - before;
+        if (received < amount) revert ShortDeposit();
+
+        uint64 replyBy = uint64(block.timestamp) + replyWindow;
+        knocks[knockId] = Knock(owner, payer, token, received, replyBy, State.Held);
+        emit Opened(knockId, owner, payer, token, received, replyBy);
+    }
+
+    function refundShort(
+        address owner,
+        address payer,
+        address token,
+        uint256 amount,
+        uint64 replyWindow,
+        bytes32 messageHash,
+        bytes32 nonce
+    ) external nonReentrant {
+        _checkParams(owner, payer, amount);
+        bytes32 knockId = knockIdOf(owner, payer, token, amount, replyWindow, messageHash, nonce);
+        if (knocks[knockId].state != State.None) revert BadState();
+
+        // Measure what actually arrives, as open does, so a fee-on-transfer token
+        // that would make open revert can still be refunded. A revert undoes the sweep.
+        uint256 before = IERC20(token).balanceOf(address(this));
+        _vault(knockId).sweep(IERC20(token), address(this));
+        uint256 received = IERC20(token).balanceOf(address(this)) - before;
+        if (received == 0 || received >= amount) revert NotShort();
+        IERC20(token).safeTransfer(payer, received);
+        emit RefundedShort(knockId, received);
+    }
+
+    function rescue(bytes32 knockId) external nonReentrant {
+        Knock storage k = knocks[knockId];
+        if (k.state == State.None) revert BadState();
+        uint256 sent = _vault(knockId).sweep(IERC20(k.token), k.payer);
+        if (sent == 0) revert NothingToRescue();
+        emit Rescued(knockId, sent);
+    }
+
     // ---------- internal ----------
+
+    function _checkParams(address owner, address payer, uint256 amount) internal pure {
+        if (owner == address(0) || payer == address(0)) revert ZeroAddress();
+        if (amount == 0) revert ZeroAmount();
+    }
 
     function _setTerms(address owner, uint64 amountUsd, uint64 replyWindow, bool active) internal {
         if (amountUsd == 0) revert ZeroAmount();

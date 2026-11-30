@@ -33,7 +33,7 @@ Senders can use HTTP or the MCP server at `/mcp`. See [`knock.md`](https://agent
 
 TODO (step 11): one line per outcome (agent reply, junk forfeit, owner reply, expiry) with its transaction hash and `attribution_verified`.
 
-`knock.md` check with a fresh agent: TODO (step 10)
+`knock.md` check with a fresh agent: **passed on 2026-11-30** against a local stand-in (chain 31337). A Claude agent with no other context followed only `/knock.md`, recomputed the knock ID and deposit address on the pinned KnockBond, ran every listed check, asked before signing and before submitting, and its knock `0x7ad534a2…c88caddd` reached `held`. In stand-in mode the deposit is minted by the stand-in, not pulled from the payer with the signed authorization; with live HSP, HSP executes the authorization.
 
 ## Security notes
 

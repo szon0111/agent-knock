@@ -1,0 +1,125 @@
+import { createPublicClient, http, type Address } from "viem";
+import { PaymentChain, TermsChain } from "./chain";
+import { ConfigError, type Config, type HspMode } from "./config";
+import { createDb, type Db } from "./db";
+import { ApiError } from "./errors";
+import { McpHspClient } from "./hsp/client";
+import { Standin } from "./hsp/standin";
+import type { ChainConfig, HspClient } from "./hsp/types";
+
+export interface ApiConfig {
+  termsChainId: number | null;
+  termsContract: Address | null;
+  paymentChainId: number | null;
+  paymentContract: Address | null;
+  token: Address | null;
+  decimals: number | null;
+  hspMode: HspMode;
+  ready: boolean;
+  notReadyReason: string | null;
+}
+
+export class Runtime {
+  chainConfig: ChainConfig | null = null;
+  payment: PaymentChain | null = null;
+  terms: TermsChain | null = null;
+  notReadyReason: string | null = "starting";
+  private loop: ReturnType<typeof setInterval> | null = null;
+
+  private constructor(
+    readonly config: Config, readonly db: Db, readonly hsp: HspClient, readonly standin: Standin | null,
+  ) {}
+
+  /**
+   * Builds the runtime. In standin mode with no HSP_URL, the stand-in is
+   * mounted on this server and `selfUrl` must point at it.
+   */
+  static async create(config: Config, opts: { db?: Db; hsp?: HspClient; selfUrl?: string } = {}): Promise<Runtime> {
+    const db = opts.db ?? (await createDb({ dataDir: config.pgliteDir ?? undefined }));
+    let standin: Standin | null = null;
+    if (config.hspMode === "standin" && !config.hspUrl && config.standin && config.payment) {
+      const chainId = await createPublicClient({ transport: http(config.payment.rpcUrl) }).getChainId();
+      standin = new Standin({ rpcUrl: config.payment.rpcUrl, chainId, token: config.standin.token, minterKey: config.standin.minterKey });
+    }
+    const hspUrl = config.hspUrl ?? (standin ? opts.selfUrl : null);
+    if (!opts.hsp && !hspUrl) throw new ConfigError("HSP_URL is required (or STANDIN_TOKEN and STANDIN_MINTER_KEY in standin mode)");
+    const hsp = opts.hsp ?? new McpHspClient(hspUrl!, config.merchantName, db);
+    return new Runtime(config, db, hsp, standin);
+  }
+
+  private notReady(reason: string): false {
+    this.notReadyReason = reason;
+    return false;
+  }
+
+  /** One attempt to read HSP's chain config and wire up both chains. Never throws. */
+  async loadChainConfigOnce(): Promise<boolean> {
+    // A8: a live knock holds real payments, so it needs a database that survives a restart.
+    if (this.config.hspMode === "live" && !this.config.pgliteDir) {
+      return this.notReady("no durable database: live mode needs PGLITE_DIR on a persistent volume");
+    }
+    try {
+      const cc = await this.hsp.getChainConfig();
+      if (cc.decimals < 2) return this.notReady(`HSP token decimals ${cc.decimals} < 2`);
+      const { payment, terms, relayerKey } = this.config;
+      if (!payment || !terms || !relayerKey) {
+        return this.notReady("PAYMENT_RPC_URL, PAYMENT_CONTRACT, TERMS_CHAIN_ID, TERMS_RPC_URL, TERMS_CONTRACT and RELAYER_PRIVATE_KEY are required");
+      }
+      const pc = new PaymentChain(
+        cc.chainId, payment.rpcUrl, payment.contract, cc.token, cc.decimals, relayerKey, this.config.paymentFromBlock,
+      );
+      const rpcChainId = await pc.pub.getChainId();
+      if (rpcChainId !== cc.chainId) return this.notReady(`PAYMENT_RPC_URL is chain ${rpcChainId}, but HSP pays on chain ${cc.chainId}`);
+      this.chainConfig = cc;
+      this.payment = pc;
+      this.terms = new TermsChain(terms.chainId, terms.rpcUrl, terms.contract);
+      this.notReadyReason = null;
+      return true;
+    } catch (e) {
+      return this.notReady(`get_chain_config failed: ${(e as Error).message}`);
+    }
+  }
+
+  /** Retries until ready, then stops. */
+  startConfigLoop(ms = 10_000): void {
+    const tick = async () => {
+      if (this.isReady()) return;
+      if ((await this.loadChainConfigOnce()) && this.loop) {
+        clearInterval(this.loop);
+        this.loop = null;
+      }
+    };
+    this.loop = setInterval(() => void tick(), ms);
+    void tick();
+  }
+
+  isReady(): boolean {
+    return this.notReadyReason === null;
+  }
+
+  readyParts(): { cc: ChainConfig; payment: PaymentChain; terms: TermsChain } {
+    if (!this.isReady() || !this.chainConfig || !this.payment || !this.terms) {
+      throw new ApiError(503, "not_ready", this.notReadyReason ?? "not ready");
+    }
+    return { cc: this.chainConfig, payment: this.payment, terms: this.terms };
+  }
+
+  apiConfig(): ApiConfig {
+    return {
+      termsChainId: this.config.terms?.chainId ?? null,
+      termsContract: this.config.terms?.contract ?? null,
+      paymentChainId: this.chainConfig?.chainId ?? null,
+      paymentContract: this.config.payment?.contract ?? null,
+      token: this.chainConfig?.token ?? null,
+      decimals: this.chainConfig?.decimals ?? null,
+      hspMode: this.config.hspMode,
+      ready: this.isReady(),
+      notReadyReason: this.notReadyReason,
+    };
+  }
+
+  stop(): void {
+    if (this.loop) clearInterval(this.loop);
+    this.loop = null;
+  }
+}

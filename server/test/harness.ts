@@ -1,0 +1,100 @@
+import { createPublicClient, http, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { foundry } from "viem/chains";
+import { eq } from "drizzle-orm";
+import { hydrateTypedData, type TypedDataJson } from "@agent-knock/shared";
+import { ANVIL_KEYS, deployFixture, ownerSetTerms, startAnvil, type Anvil, type Fixture } from "@agent-knock/shared/testing";
+import { createApp } from "../src/app";
+import { loadConfig } from "../src/config";
+import { createDb, type Db } from "../src/db";
+import { knocks } from "../src/db/schema";
+import { Standin, type StandinOptions } from "../src/hsp/standin";
+import { Runtime } from "../src/runtime";
+
+export interface HarnessOptions {
+  env?: Record<string, string>;
+  standin?: Partial<StandinOptions>;
+  decimals?: number;
+  /** null = publish no terms. Default: 100 cents, 300 seconds, active. */
+  terms?: { amountUsd: bigint; replyWindow: bigint; active: boolean } | null;
+}
+
+export async function harness(opts: HarnessOptions = {}) {
+  const anvil: Anvil = await startAnvil();
+  const fx: Fixture = await deployFixture(anvil.rpcUrl, { decimals: opts.decimals });
+  const db: Db = await createDb();
+  const standin = new Standin({
+    rpcUrl: anvil.rpcUrl, chainId: anvil.chainId, token: fx.token, minterKey: ANVIL_KEYS.deployer, ...opts.standin,
+  });
+  const standinServer = Bun.serve({ port: 0, fetch: (r) => standin.handle(r) });
+  const env: Record<string, string> = {
+    HSP_MODE: "standin",
+    HSP_MERCHANT_NAME: "test-team",
+    HSP_URL: `http://127.0.0.1:${standinServer.port}/mcp`,
+    TERMS_CHAIN_ID: String(anvil.chainId),
+    TERMS_RPC_URL: anvil.rpcUrl,
+    TERMS_CONTRACT: fx.bond,
+    PAYMENT_RPC_URL: anvil.rpcUrl,
+    PAYMENT_CONTRACT: fx.bond,
+    RELAYER_PRIVATE_KEY: ANVIL_KEYS.relayer,
+    ...opts.env,
+  };
+  const runtime = await Runtime.create(loadConfig(env), { db });
+  await runtime.loadChainConfigOnce();
+  const app = createApp({ runtime });
+  const terms = opts.terms === undefined ? { amountUsd: 100n, replyWindow: 300n, active: true } : opts.terms;
+  if (terms) await ownerSetTerms(anvil.rpcUrl, fx.bond, ANVIL_KEYS.owner, terms.amountUsd, terms.replyWindow, terms.active);
+  return {
+    anvil, fx, db, standin, runtime, app, env,
+    pub: createPublicClient({ chain: foundry, transport: http(anvil.rpcUrl) }),
+    owner: privateKeyToAccount(ANVIL_KEYS.owner),
+    payer: privateKeyToAccount(ANVIL_KEYS.payer),
+    stranger: privateKeyToAccount(ANVIL_KEYS.stranger),
+    relayer: privateKeyToAccount(ANVIL_KEYS.relayer),
+    request: (path: string, init?: RequestInit) => app.request(path, init),
+    async stop() {
+      runtime.stop();
+      await runtime.hsp.close();
+      standinServer.stop(true);
+      anvil.stop();
+    },
+  };
+}
+
+export type Harness = Awaited<ReturnType<typeof harness>>;
+
+export function json(body: unknown, headers: Record<string, string> = {}): RequestInit {
+  return {
+    method: "POST",
+    headers: { "content-type": "application/json", "fly-client-ip": "198.51.100.1", ...headers },
+    body: JSON.stringify(body),
+  };
+}
+
+export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+
+export async function startKnock(h: Harness, message = "Hello, owner", ip = "198.51.100.1") {
+  const res = await h.request(`/i/${h.owner.address}/knocks`, json({ message, payer: h.payer.address }, { "fly-client-ip": ip }));
+  return { res, body: (await res.json()) as any };
+}
+
+export function signQuote(h: Harness, body: { eip712: TypedDataJson }): Promise<Hex> {
+  return h.payer.signTypedData(hydrateTypedData(body.eip712) as never);
+}
+
+export async function knockRow(h: Harness, id: string) {
+  const [row] = await h.db.select().from(knocks).where(eq(knocks.id, id));
+  return row!;
+}
+
+/** start, finalize, submit. Optional `beforeSubmit` runs with the flow ID (e.g. to set a stand-in control). */
+export async function submittedKnock(h: Harness, message = "Hello, owner", beforeSubmit?: (flowId: string) => void) {
+  const { body } = await startKnock(h, message);
+  const sig = await signQuote(h, body);
+  const fin = await h.request(`/knocks/${body.knockId}/finalize`, json({ signature: sig }, bearer(body.knockToken)));
+  if (fin.status !== 200) throw new Error(`finalize failed: ${await fin.text()}`);
+  beforeSubmit?.((await knockRow(h, body.knockId)).flowId!);
+  const sub = await h.request(`/knocks/${body.knockId}/submit`, json({}, bearer(body.knockToken)));
+  if (sub.status !== 200) throw new Error(`submit failed: ${await sub.text()}`);
+  return { knockId: body.knockId as Hex, knockToken: body.knockToken as string, start: body };
+}

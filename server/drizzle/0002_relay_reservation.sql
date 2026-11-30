@@ -1,0 +1,1 @@
+ALTER TABLE "relays" ALTER COLUMN "tx_hash" DROP NOT NULL;

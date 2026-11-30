@@ -17,6 +17,17 @@ export const MAX_REPLY_WINDOW = 2_592_000n;
 const UINT64_MAX = 2n ** 64n - 1n;
 const UINT256_MAX = 2n ** 256n - 1n;
 
+/**
+ * One in-process lock for relay reservations. Correct only because the server
+ * runs on exactly one machine (spec 3.8); two machines would need a database lock.
+ */
+let reserveTail: Promise<unknown> = Promise.resolve();
+function withReserveLock<T>(fn: () => Promise<T>): Promise<T> {
+  const p = reserveTail.then(fn, fn);
+  reserveTail = p.catch(() => undefined);
+  return p;
+}
+
 export class OwnerService {
   constructor(protected rt: Runtime) {}
 
@@ -53,6 +64,32 @@ export class OwnerService {
    * across all owners per hour, and per client IP per hour (anyone can make new
    * wallets and sign in).
    */
+  /**
+   * Re-checks every cap and inserts a pending relays row (txHash NULL) under
+   * one lock, so concurrent requests cannot all pass the count before any row
+   * exists. Returns the reservation's ID.
+   */
+  private reserveRelay(owner: Address, ip: string, kind: "terms" | "delegate"): Promise<number> {
+    return withReserveLock(async () => {
+      await this.checkRelayCap(owner, ip);
+      const [row] = await this.db.insert(relays).values({ owner, kind, ip, txHash: null }).returning({ id: relays.id });
+      return row!.id;
+    });
+  }
+
+  /** Runs the floor check and the relay for a reservation; records the hash, or frees the slot on any failure. */
+  private async relayReserved(id: number, chain: Parameters<OwnerService["relayerFloor"]>[0], send: () => Promise<TransactionReceipt>) {
+    try {
+      await this.relayerFloor(chain);
+      const receipt = await this.relay(send);
+      await this.db.update(relays).set({ txHash: receipt.transactionHash }).where(eq(relays.id, id));
+      return receipt;
+    } catch (e) {
+      await this.db.delete(relays).where(eq(relays.id, id));
+      throw e;
+    }
+  }
+
   private async checkRelayCap(owner: Address, ip: string) {
     const count = async (where: ReturnType<typeof and>) => {
       const [r] = await this.db.select({ n: sql<number>`count(*)::int` }).from(relays).where(where);
@@ -103,10 +140,9 @@ export class OwnerService {
       message: { owner, amountUsd, replyWindow, active, nonce, deadline }, signature,
     });
     if (signer !== owner) throw new ApiError(401, "bad_signature", "the signature does not match");
-    await this.checkRelayCap(owner, ip);
-    await this.relayerFloor(terms);
-    const receipt = await this.relay(() => terms.send("setTermsBySig", [owner, amountUsd, replyWindow, active, deadline, signature]));
-    await this.db.insert(relays).values({ owner, kind: "terms", txHash: receipt.transactionHash, ip });
+    const reservation = await this.reserveRelay(owner, ip, "terms");
+    const receipt = await this.relayReserved(reservation, terms,
+      () => terms.send("setTermsBySig", [owner, amountUsd, replyWindow, active, deadline, signature]));
     return { txHash: receipt.transactionHash };
   }
 
@@ -123,10 +159,9 @@ export class OwnerService {
       message: { owner, delegate, nonce, deadline }, signature,
     });
     if (signer !== owner) throw new ApiError(401, "bad_signature", "the signature does not match");
-    await this.checkRelayCap(owner, ip);
-    await this.relayerFloor(payment);
-    const receipt = await this.relay(() => payment.send("setDelegateBySig", [owner, delegate, deadline, signature]));
-    await this.db.insert(relays).values({ owner, kind: "delegate", txHash: receipt.transactionHash, ip });
+    const reservation = await this.reserveRelay(owner, ip, "delegate");
+    const receipt = await this.relayReserved(reservation, payment,
+      () => payment.send("setDelegateBySig", [owner, delegate, deadline, signature]));
     await this.db.insert(inboxes).values({ owner, delegateAddress: derived, delegateOn: on })
       .onConflictDoUpdate({ target: inboxes.owner, set: { delegateAddress: derived, delegateOn: on } });
     return { txHash: receipt.transactionHash, delegate };

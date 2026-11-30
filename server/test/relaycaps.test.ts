@@ -27,6 +27,66 @@ async function relayDelegate(h: Harness, acct: PrivateKeyAccount, ip: string) {
 
 const fresh = () => privateKeyToAccount(generatePrivateKey());
 
+async function termsBody(h: Harness, acct: PrivateKeyAccount, amountUsd: bigint) {
+  const nonce = await h.runtime.terms!.nonces(acct.address);
+  const dl = deadline();
+  const signature = await acct.signTypedData({
+    domain: knockBondDomain(h.anvil.chainId, h.fx.bond), types: knockBondTypes, primaryType: "SetTerms",
+    message: { owner: acct.address, amountUsd, replyWindow: 600n, active: true, nonce, deadline: dl },
+  });
+  return { amountUsd: amountUsd.toString(), replyWindow: "600", active: true, deadline: dl.toString(), signature };
+}
+
+describe("owner relay caps under concurrency (security review: check-then-act race)", () => {
+  test("RELAY_PER_OWNER_PER_DAY=1: five concurrent terms relays for one owner send exactly one transaction", async () => {
+    const h = await harness({ env: { RELAY_PER_OWNER_PER_DAY: "1" } });
+    try {
+      const s = await signIn(h);
+      const bodies = await Promise.all([1n, 2n, 3n, 4n, 5n].map((n) => termsBody(h, h.owner, 100n + n)));
+      const before = await h.pub.getTransactionCount({ address: h.relayer.address });
+      const rs = await Promise.all(bodies.map((b) => h.request("/owners/terms", ownerJson(b, s))));
+      expect(rs.map((r) => r.status).sort()).toEqual([200, 429, 429, 429, 429]);
+      expect(await h.pub.getTransactionCount({ address: h.relayer.address })).toBe(before + 1);
+    } finally {
+      await h.stop();
+    }
+  });
+
+  test("RELAY_GLOBAL_PER_HOUR=1: five concurrent relays from distinct owners send exactly one transaction", async () => {
+    const h = await harness({ env: { RELAY_GLOBAL_PER_HOUR: "1", RELAY_IP_PER_HOUR: "1000" } });
+    try {
+      const owners = [fresh(), fresh(), fresh(), fresh(), fresh()];
+      const prepared = await Promise.all(owners.map(async (o, i) => ({
+        s: { ...(await signIn(h, o)), "fly-client-ip": `198.51.100.${70 + i}` }, b: await delegateBody(h, o),
+      })));
+      const before = await h.pub.getTransactionCount({ address: h.relayer.address });
+      const rs = await Promise.all(prepared.map(({ s, b }) => h.request("/owners/delegate", ownerJson(b, s))));
+      expect(rs.map((r) => r.status).sort()).toEqual([200, 429, 429, 429, 429]);
+      expect(await h.pub.getTransactionCount({ address: h.relayer.address })).toBe(before + 1);
+    } finally {
+      await h.stop();
+    }
+  });
+
+  test("a refused relay (low relayer balance) frees its reservation, so the owner's one slot is still there", async () => {
+    const h = await harness({ env: { RELAY_PER_OWNER_PER_DAY: "1" } });
+    try {
+      const tc = createTestClient({ chain: foundry, mode: "anvil", transport: http(h.anvil.rpcUrl) });
+      const s = await signIn(h);
+      await tc.setBalance({ address: h.relayer.address, value: parseEther("0.01") });
+      expect((await h.request("/owners/terms", ownerJson(await termsBody(h, h.owner, 300n), s))).status).toBe(503);
+      await tc.setBalance({ address: h.relayer.address, value: parseEther("10") });
+      expect((await h.request("/owners/terms", ownerJson(await termsBody(h, h.owner, 301n), s))).status).toBe(200);
+      const { relays } = await import("../src/db/schema");
+      const rows = await h.db.select().from(relays);
+      expect(rows.length).toBe(1);
+      expect(rows[0]!.txHash).toMatch(/^0x[0-9a-f]{64}$/);
+    } finally {
+      await h.stop();
+    }
+  });
+});
+
 describe("owner relay caps (security review: relayer gas drain)", () => {
   test("RELAY_GLOBAL_PER_HOUR caps relays across many owners", async () => {
     const h = await harness({ env: { RELAY_GLOBAL_PER_HOUR: "2", RELAY_IP_PER_HOUR: "1000" } });

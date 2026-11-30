@@ -101,7 +101,8 @@ export const relays = pgTable("relays", {
   id: serial("id").primaryKey(),
   owner: text("owner").notNull(),
   kind: text("kind").$type<"terms" | "delegate">().notNull(),
-  txHash: text("tx_hash").notNull(),
+  /** NULL while the relay is reserved and not yet sent; a reservation counts toward the caps. */
+  txHash: text("tx_hash"),
   /** Fly-Client-IP of the request, for RELAY_IP_PER_HOUR. */
   ip: text("ip"),
   createdAt: ts("created_at").notNull().defaultNow(),

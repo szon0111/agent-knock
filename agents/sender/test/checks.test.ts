@@ -1,0 +1,85 @@
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { messageHash } from "@agent-knock/shared";
+import { ANVIL_KEYS, deployFixture, ownerSetTerms, startAnvil, type Anvil, type Fixture } from "@agent-knock/shared/testing";
+import { OnChainReader } from "../src/chain";
+import { SenderCheckError, checkStart } from "../src/checks";
+import type { StartKnockResponse } from "../src/client";
+import { MESSAGE, owner, payer, stranger, transferJson, validResponse } from "./fixtures";
+
+setDefaultTimeout(30_000);
+
+let anvil: Anvil;
+let fx: Fixture;
+let reader: OnChainReader;
+
+beforeAll(async () => {
+  anvil = await startAnvil();
+  fx = await deployFixture(anvil.rpcUrl);
+  await ownerSetTerms(anvil.rpcUrl, fx.bond, ANVIL_KEYS.owner, 100n, 300n, true);
+  reader = new OnChainReader({ paymentRpcUrl: anvil.rpcUrl, contract: fx.bond, termsRpcUrl: anvil.rpcUrl, termsContract: fx.bond });
+});
+afterAll(() => anvil?.stop());
+
+const ctx = () => ({ owner: owner.address, payer: payer.address, message: MESSAGE, pinned: { contract: fx.bond, chainId: 31337, token: fx.token }, chain: reader });
+
+async function failsWith(r: StartKnockResponse, check: string) {
+  const err = await checkStart(r, ctx()).catch((e) => e);
+  expect(err).toBeInstanceOf(SenderCheckError);
+  expect((err as SenderCheckError).check).toBe(check);
+}
+
+test("a correct response passes every check", async () => {
+  await checkStart(validResponse(fx), ctx());
+});
+
+test("a deposit address for a different owner is caught before signing", async () => {
+  await failsWith(validResponse(fx, stranger.address), "knock_id");
+});
+
+test("a server that names another contract or chain is refused", async () => {
+  await failsWith({ ...validResponse(fx), contract: stranger.address }, "pinned_contract");
+  await failsWith({ ...validResponse(fx), chainId: 1 }, "pinned_contract");
+});
+
+test("tampered fields are each caught", async () => {
+  const v = validResponse(fx);
+  await failsWith({ ...v, owner: stranger.address }, "owner");
+  await failsWith({ ...v, payer: stranger.address }, "payer");
+  await failsWith({ ...v, messageHash: messageHash("something else") }, "message_hash");
+  await failsWith({ ...v, replyWindow: "60" }, "reply_window");
+  await failsWith({ ...v, amount: "1" }, "amount");
+});
+
+test("the EIP-712 data itself is checked: recipient, value, payer and token", async () => {
+  const v = validResponse(fx);
+  await failsWith({ ...v, eip712: transferJson(payer.address, stranger.address, "1000000", fx.token) }, "eip712_recipient");
+  await failsWith({ ...v, eip712: transferJson(payer.address, v.depositAddress, "2000000", fx.token) }, "eip712_value");
+  await failsWith({ ...v, eip712: transferJson(stranger.address, v.depositAddress, "1000000", fx.token) }, "eip712_payer");
+  await failsWith({ ...v, eip712: transferJson(payer.address, v.depositAddress, "1000000", stranger.address) }, "eip712_token");
+  await failsWith({ ...v, tokenTotalRaw: "999999", eip712: transferJson(payer.address, v.depositAddress, "999999", fx.token) }, "token_total_below_amount");
+});
+
+test("a quote more than 10% above the deposit is refused (A1)", async () => {
+  const v = validResponse(fx);
+  await checkStart({ ...v, tokenTotalRaw: "1100000", eip712: transferJson(payer.address, v.depositAddress, "1100000", fx.token) }, ctx());
+  await failsWith({ ...v, tokenTotalRaw: "1100001", eip712: transferJson(payer.address, v.depositAddress, "1100001", fx.token) }, "token_total_above_cap");
+});
+
+test("the cap is a setting (A1)", async () => {
+  const v = validResponse(fx);
+  const r = { ...v, tokenTotalRaw: "1050000", eip712: transferJson(payer.address, v.depositAddress, "1050000", fx.token) };
+  const err = await checkStart(r, { ...ctx(), capPct: 2 }).catch((e) => e);
+  expect((err as SenderCheckError).check).toBe("token_total_above_cap");
+});
+
+test("a server that names a token other than the pinned one is refused (A1)", async () => {
+  await failsWith({ ...validResponse(fx), token: stranger.address }, "pinned_token");
+});
+
+test("typed data for a different chain is refused (A1)", async () => {
+  const v = validResponse(fx);
+  const other = transferJson(payer.address, v.depositAddress, "1000000", fx.token);
+  await failsWith({ ...v, eip712: { ...other, domain: { ...other.domain, chainId: 1 } } }, "eip712_chain");
+  const { chainId: _drop, ...noChain } = other.domain;
+  await failsWith({ ...v, eip712: { ...other, domain: noChain } }, "eip712_chain");
+});

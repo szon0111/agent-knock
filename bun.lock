@@ -5,6 +5,17 @@
     "": {
       "name": "agent-knock",
     },
+    "agents/sender": {
+      "name": "@agent-knock/sender",
+      "dependencies": {
+        "@agent-knock/shared": "workspace:*",
+        "viem": "2.58.8",
+      },
+      "devDependencies": {
+        "bun-types": "^1.4.5",
+        "typescript": "^7.0.2",
+      },
+    },
     "server": {
       "name": "@agent-knock/server",
       "dependencies": {
@@ -34,6 +45,8 @@
   },
   "packages": {
     "@adraffy/ens-normalize": ["@adraffy/ens-normalize@1.11.1", "", {}, "sha512-nhCBV3quEgesuf7c7KYfperqSS14T8bYuvJ8PcLJp6znkZpFc0AuW4qBtr8eKVyPPe/8RSr7sglCWPU5eaxwKQ=="],
+
+    "@agent-knock/sender": ["@agent-knock/sender@workspace:agents/sender"],
 
     "@agent-knock/server": ["@agent-knock/server@workspace:server"],
 

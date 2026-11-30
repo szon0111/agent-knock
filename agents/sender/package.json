@@ -1,0 +1,17 @@
+{
+  "name": "@agent-knock/sender",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "knock": "bun src/cli.ts"
+  },
+  "dependencies": {
+    "@agent-knock/shared": "workspace:*",
+    "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "bun-types": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}

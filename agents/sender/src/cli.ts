@@ -49,6 +49,8 @@ try {
     owner: getAddress(need("--owner", values.owner)),
     message: need("--message", values.message),
     prompt: async (q) => /^y(es)?$/i.test((await rl.question(`${q} [y/N] `)).trim()),
+    maxAuthPastQuoteS: env.MAX_AUTH_PAST_QUOTE_S ? Number(env.MAX_AUTH_PAST_QUOTE_S) : undefined,
+    maxAuthLifetimeS: env.MAX_AUTH_LIFETIME_S ? Number(env.MAX_AUTH_LIFETIME_S) : undefined,
   });
   console.log(JSON.stringify(result.status, null, 2));
 } catch (e) {

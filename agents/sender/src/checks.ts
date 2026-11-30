@@ -12,9 +12,13 @@ export interface Pinned {
 
 /** Default quote cap: refuse a total more than 10% above the deposit (A1). */
 export const DEFAULT_CAP_PCT = 10;
-/** An authorization may end at most 60 s after its quote, and at most 10 minutes from now. */
-export const MAX_AUTH_PAST_QUOTE_S = 60n;
-export const MAX_AUTH_LIFETIME_S = 600n;
+/**
+ * Default bounds: an authorization may end at most 60 s after its quote, and at most 10 minutes from now.
+ * They are options because no live HSP quote has been seen yet: on the first live quote (step 5),
+ * record validBefore - quote_expires_at and set MAX_AUTH_PAST_QUOTE_S / MAX_AUTH_LIFETIME_S from it.
+ */
+export const DEFAULT_MAX_AUTH_PAST_QUOTE_S = 60;
+export const DEFAULT_MAX_AUTH_LIFETIME_S = 600;
 
 export class SenderCheckError extends Error {
   constructor(readonly check: string, message: string) {
@@ -32,6 +36,7 @@ export async function checkStart(
   r: StartKnockResponse,
   x: {
     owner: Address; payer: Address; message: string; pinned: Pinned; chain: ChainReader; capPct?: number;
+    maxAuthPastQuoteS?: number; maxAuthLifetimeS?: number;
     /** Clock in milliseconds (injectable for tests). */
     now?: () => number;
   },
@@ -77,8 +82,10 @@ export async function checkStart(
   const nowS = BigInt(Math.floor((x.now ?? Date.now)() / 1000));
   const quoteEnd = r.quoteExpiresAt ? Date.parse(r.quoteExpiresAt) : NaN;
   if (Number.isNaN(quoteEnd)) fail("authorization_too_long", "the server gave no quote expiry");
-  if (t.validBefore > BigInt(Math.floor(quoteEnd / 1000)) + MAX_AUTH_PAST_QUOTE_S || t.validBefore > nowS + MAX_AUTH_LIFETIME_S) {
-    fail("authorization_too_long", `the authorization stays valid until ${t.validBefore}, past the quote or more than 10 minutes away`);
+  const pastQuote = BigInt(x.maxAuthPastQuoteS ?? DEFAULT_MAX_AUTH_PAST_QUOTE_S);
+  const lifetime = BigInt(x.maxAuthLifetimeS ?? DEFAULT_MAX_AUTH_LIFETIME_S);
+  if (t.validBefore > BigInt(Math.floor(quoteEnd / 1000)) + pastQuote || t.validBefore > nowS + lifetime) {
+    fail("authorization_too_long", `the authorization stays valid until ${t.validBefore}, more than ${pastQuote} s past the quote or more than ${lifetime} s away`);
   }
   if (t.chainId !== x.pinned.chainId) fail("eip712_chain", `the signature is for chain ${t.chainId}, not the pinned chain ${x.pinned.chainId}`);
   if (BigInt(r.tokenTotalRaw) < expected) fail("token_total_below_amount", `the quote ${r.tokenTotalRaw} is below the deposit ${expected}`);

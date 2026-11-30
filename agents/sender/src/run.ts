@@ -25,6 +25,9 @@ export interface RunOptions {
   sleep?: (ms: number) => Promise<void>;
   /** After a requote, how long to wait for the previous authorization to lapse. Default 15 minutes. */
   prevAuthTimeoutMs?: number;
+  /** Authorization bounds in seconds (defaults 60 and 600); see checks.ts. */
+  maxAuthPastQuoteS?: number;
+  maxAuthLifetimeS?: number;
 }
 
 const REPLACES = "This replaces an expired payment authorization.";
@@ -70,9 +73,9 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
 
   for (let attempt = 1; ; attempt++) {
     if (r.knockId !== knockId) throw new SenderCheckError("knock_id", "the requote changed the knock ID");
-    if (previous !== null) await waitForLapse(previous);
     await checkStart(r, {
       owner: o.owner, payer: o.account.address, message: o.message, pinned: o.pinned, chain: o.chain, capPct: o.capPct, now,
+      maxAuthPastQuoteS: o.maxAuthPastQuoteS, maxAuthLifetimeS: o.maxAuthLifetimeS,
     });
     log(`checked: deposit address ${r.depositAddress} matches the pinned contract for inbox ${r.owner}`);
     const [decimals, symbol] = await Promise.all([o.chain.decimals(r.token), o.chain.symbol(r.token)]);
@@ -91,6 +94,8 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
     } catch (e) {
       if (e instanceof KnockApiError && e.code === "requote_required" && attempt < MAX_QUOTES) {
         log("the quote expired; asking for a new one");
+        // Wait for the old authorization to lapse BEFORE requoting, so the new 5-minute quote is fresh when signed.
+        await waitForLapse(previous);
         r = await o.client.requote(knockId, token);
         continue;
       }

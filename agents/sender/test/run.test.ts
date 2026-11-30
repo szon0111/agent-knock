@@ -103,7 +103,8 @@ class RequoteClient extends FakeClient {
     if (this.finalizedAt.length === 1) throw new KnockApiError(409, "requote_required", "the quote expired");
     return {};
   }
-  override async requote() { this.calls.push("requote"); return this.second; }
+  chainAtRequote: number[] = [];
+  override async requote() { this.calls.push("requote"); this.chainAtRequote.push(this.chainT.t); return this.second; }
 }
 
 function requoteSetup(secondEndsAfterS: number, o: { chainLagS?: number; used?: boolean } = {}) {
@@ -144,6 +145,7 @@ test("after a requote, the sender waits for the old authorization to lapse, then
   expect(r.status.state).toBe("held");
   expect(client.calls).toEqual(["start", "finalize", "requote", "finalize", "submit", "status"]);
   expect(client.chainAtFinalize[1]!).toBeGreaterThan(firstEnd + 60); // signed only after block time passed validBefore + 60 s
+  expect(client.chainAtRequote[0]!).toBeGreaterThan(firstEnd + 60); // requoted only after the old authorization lapsed, so the new quote is fresh
   expect(prompts).toHaveLength(3); // sign, sign again, submit
   expect(prompts[0]).not.toContain("This replaces an expired payment authorization");
   expect(prompts[1]).toContain("This replaces an expired payment authorization");
@@ -154,7 +156,7 @@ test("if the old authorization does not lapse within the timeout, the sender sto
   const err = await runKnock(opts([], { prevAuthTimeoutMs: 60_000 })).catch((e) => e);
   expect(err).toBeInstanceOf(SenderCheckError);
   expect((err as SenderCheckError).check).toBe("previous_authorization_live");
-  expect(client.calls).toEqual(["start", "finalize", "requote"]);
+  expect(client.calls).toEqual(["start", "finalize"]); // no requote while the old authorization is live
 });
 
 test("the wait uses block time: a local clock past validBefore is not enough", async () => {
@@ -171,7 +173,7 @@ test("block time short of validBefore + 60 s within the timeout: no second signa
   // 7 minutes: the local clock passes validBefore (5 min away), block time does not reach validBefore + 60 s.
   const err = await runKnock(opts([], { prevAuthTimeoutMs: 420_000 })).catch((e) => e);
   expect((err as SenderCheckError).check).toBe("previous_authorization_live");
-  expect(client.calls).toEqual(["start", "finalize", "requote"]);
+  expect(client.calls).toEqual(["start", "finalize"]); // no requote while the old authorization is live
 });
 
 test("if the old authorization was already used, the sender stops and does not sign again", async () => {
@@ -180,6 +182,6 @@ test("if the old authorization was already used, the sender stops and does not s
   const err = await runKnock(opts(prompts)).catch((e) => e);
   expect((err as SenderCheckError).check).toBe("previous_authorization_used");
   expect(usedQueries).toEqual([`0x${"33".repeat(32)}`]);
-  expect(client.calls).toEqual(["start", "finalize", "requote"]);
+  expect(client.calls).toEqual(["start", "finalize"]); // stops before requoting: the first payment went through
   expect(prompts).toHaveLength(1);
 });

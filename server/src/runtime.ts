@@ -27,6 +27,8 @@ export interface ApiConfig {
   paymentContract: Address | null;
   token: Address | null;
   decimals: number | null;
+  /** The payment protocol from get_chain_config (eip3009 or permit2); knock.md tells senders to read it here. */
+  protocol: string | null;
   hspMode: HspMode;
   ready: boolean;
   notReadyReason: NotReadyReason | null;
@@ -128,11 +130,14 @@ export class Runtime {
   }
 
   /**
-   * Tries get_chain_config now, then every CONFIG_RETRY_MS (default 5 minutes, D4) until ready.
+   * Tries get_chain_config now, then until ready: every CONFIG_RETRY_MS (default 5 minutes, D4) while
+   * HSP is unreachable, and every 10 seconds for any other reason.
    * The probe script covers the manual "is HSP open yet" check, so the loop need not hurry.
    */
-  startConfigLoop(o: { retryMs?: number; timer?: LoopTimer } = {}): void {
+  startConfigLoop(o: { retryMs?: number; fastRetryMs?: number; timer?: LoopTimer } = {}): void {
     const retryMs = o.retryMs ?? this.config.configRetryMs;
+    // The back-off is for a blocked HSP only; any other reason (an RPC hiccup at boot) retries soon.
+    const fastRetryMs = o.fastRetryMs ?? 10_000;
     if (o.timer) this.loopTimer = o.timer;
     const timer = this.loopTimer;
     this.loopStopped = false;
@@ -140,7 +145,8 @@ export class Runtime {
       this.loop = null;
       if (this.isReady() || this.loopStopped) return;
       if (await this.loadChainConfigOnce()) return;
-      if (!this.loopStopped) this.loop = timer.set(() => void tick(), retryMs);
+      const ms = this.notReadyReason === "hsp_unreachable" ? retryMs : fastRetryMs;
+      if (!this.loopStopped) this.loop = timer.set(() => void tick(), ms);
     };
     void tick();
   }
@@ -176,6 +182,7 @@ export class Runtime {
       paymentContract: this.config.payment?.contract ?? null,
       token: this.chainConfig?.token ?? null,
       decimals: this.chainConfig?.decimals ?? null,
+      protocol: this.chainConfig?.protocol ?? null,
       hspMode: this.config.hspMode,
       ready: this.isReady(),
       notReadyReason: this.notReadyReason,

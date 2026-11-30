@@ -74,3 +74,17 @@ test("extractSnapshot reads the block between the markers, ignoring fly ssh nois
   expect(extractSnapshot(text)).toEqual(s);
   expect(extractSnapshot(JSON.stringify(s))).toEqual(s);
 });
+
+// Final review, Important 2: the runbook globs docs/hsp/snapshot-*.txt, which sorts oldest first.
+test("hsp-compare.ts compares the last (newest) snapshot when given several", () => {
+  const dir = `${process.env.TMPDIR ?? "/tmp"}/hsp-cmp-${Date.now()}`;
+  const blocked = { ...matching(), tools: [], chainConfig: { ok: false as const, error: "Sorry, you have been blocked" } };
+  require("node:fs").mkdirSync(dir, { recursive: true });
+  require("node:fs").writeFileSync(`${dir}/snapshot-20261201-0900.txt`, `${SNAPSHOT_BEGIN}\n${JSON.stringify(blocked)}\n${SNAPSHOT_END}\n`);
+  require("node:fs").writeFileSync(`${dir}/snapshot-20261201-1000.txt`, `${SNAPSHOT_BEGIN}\n${JSON.stringify(matching())}\n${SNAPSHOT_END}\n`);
+  const script = new URL("../scripts/hsp-compare.ts", import.meta.url).pathname;
+  const r = Bun.spawnSync(["bun", script, `${dir}/snapshot-20261201-0900.txt`, `${dir}/snapshot-20261201-1000.txt`]);
+  expect(r.stdout.toString()).toContain("snapshot-20261201-1000.txt");
+  expect(r.stdout.toString()).toContain("0 mismatches");
+  expect(r.exitCode).toBe(0);
+});

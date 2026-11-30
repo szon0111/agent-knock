@@ -17,6 +17,8 @@ export interface ApiConfig {
   paymentContract: Address | null;
   token: Address | null;
   decimals: number | null;
+  /** The payment protocol (server field; the web app does not use it). */
+  protocol?: string | null;
   hspMode: HspMode | null;
   ready: boolean;
   notReadyReason: string | null;

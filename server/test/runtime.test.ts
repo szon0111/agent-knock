@@ -36,7 +36,7 @@ test("ready with the stand-in: /api/config shows both chains and the token", asy
     const r = await h.request("/api/config");
     expect(await r.json()).toEqual({
       termsChainId: 31337, termsContract: h.fx.bond, termsRpcUrl: null, paymentRpcUrl: null, paymentChainId: 31337, paymentContract: h.fx.bond,
-      token: h.fx.token, decimals: 6, hspMode: "standin", ready: true, notReadyReason: null,
+      token: h.fx.token, decimals: 6, protocol: "eip3009", hspMode: "standin", ready: true, notReadyReason: null,
     });
   } finally {
     await h.stop();
@@ -142,5 +142,18 @@ test("the mounted stand-in refuses requests that came through Fly's proxy (A9)",
     expect(local.status).toBe(200);
   } finally {
     anvil.stop();
+  }
+});
+
+// Final review, Important 1: knock.md tells an agent to read `protocol` from /api/config before it starts a knock.
+test("/api/config reports the payment protocol, and knock.md's pointer to it is real", async () => {
+  const h = await harness({ standin: { protocol: "permit2" } });
+  try {
+    const cfg = (await (await h.request("/api/config")).json()) as { protocol: string };
+    expect(cfg.protocol).toBe("permit2");
+    const md = await (await h.request("/knock.md")).text();
+    expect(md).toContain("If `protocol` in `GET");
+  } finally {
+    await h.stop();
   }
 });

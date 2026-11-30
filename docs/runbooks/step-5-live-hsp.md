@@ -9,15 +9,17 @@ The end-to-end run then uses the stand-in on testnet 133, and the README and vid
 1. **Check access and save the snapshot.**
    ```bash
    mkdir -p docs/hsp
-   fly ssh console -a agent-knock -C "bun server/scripts/hsp-probe.ts" > docs/hsp/snapshot-$(date +%Y%m%d-%H%M).txt
+   SNAP=docs/hsp/snapshot-$(date +%Y%m%d-%H%M%S).txt
+   fly ssh console -a agent-knock -C "bun server/scripts/hsp-probe.ts" > "$SNAP"
    echo "exit $?"
    ```
    - **Expected when access works:** `exit 0`. The file holds `-----BEGIN HSP SNAPSHOT-----` and `"ok": true`.
    - **Expected while HSP still blocks the IP:** `exit 1`, and the error contains `Sorry, you have been blocked`. Stop, and tell the user, who follows up on HSP's allowlist spreadsheet.
 2. **Compare it with `fields.ts`.**
    ```bash
-   bun server/scripts/hsp-compare.ts docs/hsp/snapshot-*.txt
+   bun server/scripts/hsp-compare.ts "$SNAP"
    ```
+   - Use the same shell as step 1, so `$SNAP` names the snapshot you just took. In a new shell, pass `docs/hsp/snapshot-*.txt`: the script compares the last file, which is the newest.
    - **Expected:** a line `N mismatches, M notes`.
    - The `note get_chain_config` line names the chain, the token, the decimals and the protocol. Write all four down.
 3. **Fix each MISMATCH, only in `server/src/hsp/fields.ts`.** Also update `EXPECTED` and the stand-in (`server/src/hsp/standin.ts`), which mirrors the same field names.

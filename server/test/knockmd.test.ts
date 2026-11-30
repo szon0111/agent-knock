@@ -9,7 +9,7 @@ setDefaultTimeout(60_000);
 const cfg = {
   termsChainId: 177, termsContract: "0x1111111111111111111111111111111111111111" as const, termsRpcUrl: "https://mainnet.hsk.xyz",
   paymentRpcUrl: "https://pay.example", paymentChainId: 4242, paymentContract: "0x2222222222222222222222222222222222222222" as const,
-  token: "0x3333333333333333333333333333333333333333" as const, decimals: 6, hspMode: "live" as const, ready: true, notReadyReason: null,
+  token: "0x3333333333333333333333333333333333333333" as const, decimals: 6, protocol: "eip3009", hspMode: "live" as const, ready: true, notReadyReason: null,
 };
 
 test("renders every value from the config, and both transports", () => {

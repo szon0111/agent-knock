@@ -20,7 +20,11 @@ async function start() {
   try {
     cfg = await api.config();
   } catch {
-    root.render(<p className="p-6">The server could not be reached. Try again later.</p>);
+    root.render(
+      <div className="flex min-h-svh items-center justify-center bg-muted p-6">
+        <p className="rounded-2xl bg-card px-5 py-4 text-muted-foreground text-sm shadow-border">The server could not be reached. Try again later.</p>
+      </div>,
+    );
     return;
   }
   const { chains } = chainsFromConfig(cfg);

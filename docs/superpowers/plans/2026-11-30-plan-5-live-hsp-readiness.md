@@ -1658,3 +1658,32 @@ Expected while HSP still blocks the IP:
 - No order or payment calls. The probe makes none.
 
 This proves that the probe runs inside the production image.
+
+---
+
+## Amendments from the plan review (binding; apply in the named task and step)
+
+Fable reviewed this plan on 2026-11-30 and gave GO, with D1 and D2 as conditions. Fable strongly advises D3 and D4, and both are applied too. Each amendment overrides the plan text that it names, gets its test where stated, and a `Ruling:` line in the ledger. Ruling 3 of the plan ("spender not pinned by default") is **reversed** by D1.
+
+- **D1. The Permit2 spender must be pinned, and the sender refuses without a pin.** This applies to Task 4 Steps 5 and 8, Task 5 Step 4, and the runbook.
+  - **Why:** In Permit2, the spender is the caller, and the caller chooses where the tokens go. Permit2 only hashes the witness; it does not enforce `witness.to`. So a hostile server could name its own address as the spender and pull the funds anywhere.
+  - **Check:** When `t.kind === "permit2"` and `pinned.permit2Spender` is unset, fail with `permit2_spender_unpinned`. When it is set, require equality.
+  - **Tests:** Replace the Review Focus 1 test ("unpinned spender is shown in the prompt") with "unpinned spender is refused".
+  - **Wording:** In `knock.md` and `SENDER_RULES`, replace "Check `spender` and show it to your user" with: "the spender must equal the Permit2 spender pinned in the project README; refuse otherwise".
+  - **Runbook step 4:** Read the spender from the first live quote. Confirm on the explorer that it is a verified contract that can pay only `witness.to`. Then publish it in the README as `PERMIT2_SPENDER`.
+  - **Runbook step 8:** Add `PERMIT2_SPENDER` to the `.env` list.
+- **D2. Read what is signed, not only what is in the message** (Task 3 Step 4, `paymentTarget`). For `PermitWitnessTransferFrom`, throw unless all of these hold:
+  - `types.PermitWitnessTransferFrom` has the members `permitted`, `spender`, `nonce`, `deadline` and `witness`;
+  - the witness type has a member `to` of type `address`;
+  - `TokenPermissions` has `token` and `amount`.
+
+  Add a test: a message with `witness.to` whose types leave it out is refused.
+- **D3. The D9 fallback section in the runbook** (Task 7 Step 3). Add a short section for Wed 2 Dec, 18:00 KST, with exact commands:
+  1. Deploy the mock token on testnet 133.
+  2. Set `HSP_MODE=standin` and `STANDIN_TOKEN` in `fly.toml`, and stage a throwaway, funded `STANDIN_MINTER_KEY` as a secret through stdin.
+  3. Deploy.
+  4. Confirm that `/api/config` shows `"hspMode":"standin"` and that the stand-in banner is visible.
+  5. The README and the video say that HSP was a stand-in, and show no HSP hashes or attribution results.
+
+  Note in the runbook that this fallback should be rehearsed once before Wednesday. The executor only writes the section. It does **not** switch the live app to stand-in mode, and it does not create or stage a minter key.
+- **D4. Back off the readiness loop** (Task 6, or Task 7 Step 5). After the first failure, `startConfigLoop` retries every 5 minutes, not every 10 seconds. The value is set by `CONFIG_RETRY_MS`, with a default of 300000. Add a test with an injected clock. The probe covers the manual "is it open yet" check.

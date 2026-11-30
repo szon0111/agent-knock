@@ -1,4 +1,4 @@
-import { createPublicClient, createWalletClient, http, type Abi, type Address, type Hex } from "viem";
+import { createPublicClient, createWalletClient, getAddress, http, type Abi, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 import { knockBondAbi } from "../abi";
@@ -48,9 +48,9 @@ export async function deployFixture(rpcUrl: string, opts: { decimals?: number } 
   const kb = await artifact("KnockBond.sol", "KnockBond");
   const tk = await artifact("Tokens.sol", "MockERC20");
   const h1 = await wallet.deployContract({ abi: kb.abi, bytecode: kb.bytecode, args: [] });
-  const bond = (await pub.waitForTransactionReceipt({ hash: h1 })).contractAddress!;
+  const bond = getAddress((await pub.waitForTransactionReceipt({ hash: h1 })).contractAddress!);
   const h2 = await wallet.deployContract({ abi: tk.abi, bytecode: tk.bytecode, args: ["USD Coin", "USDC", opts.decimals ?? 6] });
-  const token = (await pub.waitForTransactionReceipt({ hash: h2 })).contractAddress!;
+  const token = getAddress((await pub.waitForTransactionReceipt({ hash: h2 })).contractAddress!);
   const vaultCodeHash = await pub.readContract({ address: bond, abi: knockBondAbi, functionName: "vaultCodeHash" });
   return { bond, token, vaultCodeHash, rpcUrl };
 }

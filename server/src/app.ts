@@ -6,8 +6,11 @@ import { mountKnockRoutes } from "./routes/knocks";
 import { mountOwnerRoutes } from "./routes/owners";
 import type { Runtime } from "./runtime";
 import { errDetail } from "./redact";
+import { mountWeb } from "./web";
 
-export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime; startupReason?: string } = {}): Hono {
+export function createApp(
+  deps: { fetcher?: Fetcher; runtime?: Runtime; startupReason?: string; webDist?: string | null } = {},
+): Hono {
   const app = new Hono();
   const rt = deps.runtime;
 
@@ -16,6 +19,9 @@ export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime; startupR
     console.error("[api]", errDetail(e));
     return c.json({ error: "internal", message: "internal error" }, 500);
   });
+
+  // The web app, before every other route and middleware (page paths that ask for HTML, and /assets).
+  mountWeb(app, deps.webDist ?? null);
 
   app.get("/api/ip", async (c) => {
     try {

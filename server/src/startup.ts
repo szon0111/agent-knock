@@ -30,9 +30,9 @@ export function startupBlocker(config: Config): "no_durable_database" | null {
  * `retryMs` until it succeeds; meanwhile /api/config answers 503
  * `database_unavailable`. The error text goes to the log only.
  */
-export function bootServer(deps: { create: () => Promise<Runtime>; retryMs?: number; fetcher?: Fetcher }) {
+export function bootServer(deps: { create: () => Promise<Runtime>; retryMs?: number; fetcher?: Fetcher; webDist?: string | null }) {
   const retryMs = deps.retryMs ?? 10_000;
-  let app: Hono = createApp({ startupReason: "starting", fetcher: deps.fetcher });
+  let app: Hono = createApp({ startupReason: "starting", fetcher: deps.fetcher, webDist: deps.webDist });
   let runtime: Runtime | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
@@ -45,11 +45,11 @@ export function bootServer(deps: { create: () => Promise<Runtime>; retryMs?: num
       runtime = rt;
       rt.startConfigLoop();
       rt.startJobs();
-      app = createApp({ runtime: rt, fetcher: deps.fetcher });
+      app = createApp({ runtime: rt, fetcher: deps.fetcher, webDist: deps.webDist });
       console.log("[startup] runtime started");
     } catch (e) {
       console.error(`[startup] runtime failed, retrying in ${retryMs} ms: ${errText(e)}`);
-      app = createApp({ startupReason: "database_unavailable", fetcher: deps.fetcher });
+      app = createApp({ startupReason: "database_unavailable", fetcher: deps.fetcher, webDist: deps.webDist });
       if (!stopped) timer = setTimeout(() => void attempt(), retryMs);
     }
   };

@@ -5,6 +5,7 @@ import { bootServer, startupBlocker } from "./startup";
 import { errText } from "./redact";
 
 const port = Number(process.env.PORT ?? 3000);
+const webDist = process.env.WEB_DIST ?? new URL("../../web/dist", import.meta.url).pathname;
 
 // Never exit on missing configuration: /api/ip must stay up (spec 3.2).
 let fetchFn: (req: Request) => Response | Promise<Response>;
@@ -13,16 +14,17 @@ try {
   const blocker = startupBlocker(config);
   if (blocker) {
     console.error(`[startup] running without knock routes: ${blocker}`);
-    fetchFn = createApp({ startupReason: blocker }).fetch;
+    fetchFn = createApp({ startupReason: blocker, webDist }).fetch;
   } else {
     // B8: a failing database connection is retried in the background.
     fetchFn = bootServer({
       create: () => Runtime.create(config, { selfUrl: `http://127.0.0.1:${port}/hsp-standin/mcp` }),
+      webDist,
     }).fetch;
   }
 } catch (e) {
   console.error("[startup] running without knock routes:", errText(e));
-  fetchFn = createApp().fetch;
+  fetchFn = createApp({ webDist }).fetch;
 }
 
 export default { port, fetch: fetchFn };

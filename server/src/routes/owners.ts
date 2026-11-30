@@ -1,0 +1,29 @@
+import type { Context, Hono } from "hono";
+import { ApiError } from "../errors";
+import { OwnerAuth } from "../owners/auth";
+import { ownerGuard } from "../owners/guard";
+import type { Runtime } from "../runtime";
+
+export async function jsonBody(c: Context): Promise<Record<string, unknown>> {
+  try {
+    const b = await c.req.json();
+    return b && typeof b === "object" ? (b as Record<string, unknown>) : {};
+  } catch {
+    throw new ApiError(400, "invalid_json", "the body must be JSON");
+  }
+}
+
+/** Owner routes. Tasks 4 and 5 add the owner endpoints below the auth routes. */
+export function mountOwnerRoutes(app: Hono, rt: Runtime): void {
+  const auth = new OwnerAuth(rt);
+  const guard = ownerGuard(rt.config.publicOrigin);
+  app.use("/auth/*", guard);
+
+  app.get("/auth/nonce", async (c) => c.json({ nonce: await auth.newNonce() }));
+  app.post("/auth/verify", async (c) => c.json({ address: await auth.signIn(c, await jsonBody(c)) }));
+  app.post("/auth/logout", async (c) => {
+    await auth.signOut(c);
+    return c.json({ ok: true });
+  });
+  app.get("/auth/me", async (c) => c.json({ owner: await auth.owner(c) }));
+}

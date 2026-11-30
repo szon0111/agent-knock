@@ -41,6 +41,7 @@ describe("bootServer retries the runtime", () => {
     let calls = 0;
     let started = 0;
     const fake = {
+      config: loadConfig({ HSP_MODE: "standin", HSP_MERCHANT_NAME: "x" }),
       apiConfig: () => ({ ready: false, notReadyReason: "starting" }),
       startConfigLoop: () => { started++; },
       startJobs: () => {},

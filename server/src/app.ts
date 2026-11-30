@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { ApiError } from "./errors";
 import { outboundIp, type Fetcher } from "./ip";
 import { mountKnockRoutes } from "./routes/knocks";
+import { mountOwnerRoutes } from "./routes/owners";
 import type { Runtime } from "./runtime";
 
 export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime; startupReason?: string } = {}): Hono {
@@ -55,6 +56,10 @@ export function createApp(deps: { fetcher?: Fetcher; runtime?: Runtime; startupR
   app.use("/i/*", requireReady);
   app.use("/knocks/*", requireReady);
   if (rt) mountKnockRoutes(app, rt);
+  if (rt) {
+    app.use("/auth/*", postOnly);
+    mountOwnerRoutes(app, rt);
+  }
 
   return app;
 }

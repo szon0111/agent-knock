@@ -1,5 +1,6 @@
 import { createPublicClient, http, type Hex } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
+import { createSiweMessage } from "viem/siwe";
 import { foundry } from "viem/chains";
 import { eq } from "drizzle-orm";
 import { hydrateTypedData, type TypedDataJson } from "@agent-knock/shared";
@@ -101,4 +102,26 @@ export async function submittedKnock(h: Harness, message = "Hello, owner", befor
   const sub = await h.request(`/knocks/${body.knockId}/submit`, json({}, bearer(body.knockToken)));
   if (sub.status !== 200) throw new Error(`submit failed: ${await sub.text()}`);
   return { knockId: body.knockId as Hex, knockToken: body.knockToken as string, start: body };
+}
+
+export async function signInMessage(h: Harness, account: PrivateKeyAccount, over: Partial<Parameters<typeof createSiweMessage>[0]> = {}) {
+  const { nonce } = (await (await h.request("/auth/nonce")).json()) as { nonce: string };
+  const message = createSiweMessage({
+    address: account.address, chainId: h.anvil.chainId, domain: "localhost", nonce,
+    uri: "http://localhost", version: "1", issuedAt: new Date(), ...over,
+  });
+  return { message, signature: await account.signMessage({ message }), nonce };
+}
+
+/** Signs in and returns headers carrying the session cookie. */
+export async function signIn(h: Harness, account: PrivateKeyAccount = h.owner): Promise<Record<string, string>> {
+  const { message, signature } = await signInMessage(h, account);
+  const res = await h.request("/auth/verify", json({ message, signature }));
+  if (res.status !== 200) throw new Error(`sign-in failed: ${await res.text()}`);
+  const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+  return { cookie };
+}
+
+export function ownerJson(body: unknown, session: Record<string, string>, method = "POST"): RequestInit {
+  return { ...json(body, session), method };
 }

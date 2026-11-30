@@ -12,6 +12,8 @@ export interface Config {
   hspUrl: string | null;
   terms: { chainId: number; rpcUrl: string; contract: Address } | null;
   payment: { rpcUrl: string; contract: Address } | null;
+  /** Deploy block of PAYMENT_CONTRACT; event-log reads start here (A6). Default 0. */
+  paymentFromBlock: bigint;
   relayerKey: Hex | null;
   standin: { token: Address; minterKey: Hex } | null;
   rateIpPerHour: number;
@@ -52,6 +54,13 @@ export function loadConfig(env: Env): Config {
     return n;
   };
 
+  const block = (name: string): bigint => {
+    const v = env[name];
+    if (v === undefined || v === "") return 0n;
+    if (!/^\d+$/.test(v)) throw new ConfigError(`${name} must be a block number`);
+    return BigInt(v);
+  };
+
   const termsContract = address("TERMS_CONTRACT");
   const paymentContract = address("PAYMENT_CONTRACT");
   const standinToken = address("STANDIN_TOKEN");
@@ -66,6 +75,7 @@ export function loadConfig(env: Env): Config {
         ? { chainId: num("TERMS_CHAIN_ID", 0), rpcUrl: env.TERMS_RPC_URL, contract: termsContract }
         : null,
     payment: env.PAYMENT_RPC_URL && paymentContract ? { rpcUrl: env.PAYMENT_RPC_URL, contract: paymentContract } : null,
+    paymentFromBlock: block("PAYMENT_FROM_BLOCK"),
     relayerKey: key("RELAYER_PRIVATE_KEY"),
     standin: mode === "standin" && standinToken && standinKey ? { token: standinToken, minterKey: standinKey } : null,
     rateIpPerHour: num("RATE_IP_PER_HOUR", 10),

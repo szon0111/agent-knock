@@ -22,6 +22,12 @@ describe("loadConfig", () => {
     expect(loadConfig({ ...base, RATE_IP_PER_HOUR: "2" }).rateIpPerHour).toBe(2);
   });
 
+  test("PAYMENT_FROM_BLOCK defaults to 0 and is parsed as a bigint (A6)", () => {
+    expect(loadConfig(base).paymentFromBlock).toBe(0n);
+    expect(loadConfig({ ...base, PAYMENT_FROM_BLOCK: "36421769" }).paymentFromBlock).toBe(36421769n);
+    expect(() => loadConfig({ ...base, PAYMENT_FROM_BLOCK: "-1" })).toThrow("PAYMENT_FROM_BLOCK");
+  });
+
   test("chain settings are optional, checksummed, and validated", () => {
     expect(loadConfig(base).terms).toBeNull();
     const c = loadConfig({

@@ -1,5 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Inbox, LockKeyhole, LogIn, LogOut } from "lucide-react";
 import { useState } from "react";
+import { EmptyState, LoadingState, Notice, PageHeader, Panel } from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import { ApiError } from "../api/client";
 import { useApp } from "../app/context";
 import { signIn } from "../sign/siwe";
@@ -18,8 +21,8 @@ export function InboxPage() {
   const inbox = useQuery({ queryKey: ["inbox"], queryFn: () => api.inbox(), enabled: cfg.ready && wallet !== null });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["inbox"] });
 
-  if (!cfg.ready) return <main className="p-6"><NotReady cfg={cfg} /></main>;
-  if (!wallet) return <main className="p-6"><p>No chain is configured for wallets yet. Try again later.</p></main>;
+  if (!cfg.ready) return <NotReady cfg={cfg} />;
+  if (!wallet) return <Notice tone="warn">No chain is configured for wallets yet. Try again later.</Notice>;
 
   async function connectAndSignIn() {
     setStatus(null);
@@ -42,42 +45,58 @@ export function InboxPage() {
     }
   }
 
-  if (inbox.isPending) return <main className="p-6">Loading…</main>;
+  if (inbox.isPending) return <LoadingState>Loading…</LoadingState>;
   if (inbox.isError) {
     const signedOut = inbox.error instanceof ApiError && inbox.error.status === 401;
     return (
-      <main className="mx-auto max-w-2xl space-y-3 p-6">
+      <div className="space-y-5">
+        <PageHeader title="Your inbox" />
         {signedOut ? (
-          <>
-            <p>Sign in with the wallet that owns this inbox.</p>
-            <button type="button" onClick={connectAndSignIn} className="rounded border px-3 py-1">Sign in</button>
-          </>
+          <Panel className="mx-auto max-w-md">
+            <div className="flex flex-col items-center gap-4 py-6 text-center">
+              <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <LockKeyhole className="size-[18px]" strokeWidth={1.9} />
+              </span>
+              <p className="text-pretty text-muted-foreground text-sm">Sign in with the wallet that owns this inbox.</p>
+              <Button type="button" onClick={connectAndSignIn}>
+                <LogIn />
+                Sign in
+              </Button>
+            </div>
+          </Panel>
         ) : (
-          <p>{messageOf(inbox.error)}</p>
+          <Notice tone="bad">{messageOf(inbox.error)}</Notice>
         )}
-        {status ? <p className="text-sm text-red-700">{status}</p> : null}
-      </main>
+        {status ? <p className="text-center text-destructive text-sm">{status}</p> : null}
+      </div>
     );
   }
 
   const data = inbox.data;
   return (
-    <main className="mx-auto max-w-2xl space-y-8 p-6">
-      <div className="flex items-center justify-between">
-        <h1 className="break-all text-xl font-semibold">Your inbox {data.owner}</h1>
-        <button type="button" onClick={signOut} className="text-sm underline">Sign out</button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Your inbox"
+        subtitle={<span className="break-all font-mono text-xs">{data.owner}</span>}
+        actions={
+          <Button type="button" variant="outline" onClick={signOut}>
+            <LogOut />
+            Sign out
+          </Button>
+        }
+      />
       <TermsForm owner={data.owner} wallet={wallet} />
-      <DelegateSwitch owner={data.owner} wallet={wallet} delegateAddress={data.delegateAddress} on={data.delegateOn} onDone={refresh} />
-      <NoteForm initial={data.note} />
-      <section className="space-y-2">
-        <h2 className="font-semibold">Knocks</h2>
-        {data.knocks.length === 0 ? <p className="text-sm">No knocks yet.</p> : (
+      <div className="grid gap-5 lg:grid-cols-2">
+        <DelegateSwitch owner={data.owner} wallet={wallet} delegateAddress={data.delegateAddress} on={data.delegateOn} onDone={refresh} />
+        <NoteForm initial={data.note} />
+      </div>
+      <Panel title="Knocks" subtitle={data.knocks.length > 0 ? `${data.knocks.length} in this inbox` : undefined}>
+        {data.knocks.length === 0 ? <EmptyState icon={<Inbox className="size-[18px]" />}>No knocks yet.</EmptyState> : (
           <ul className="space-y-3">
             {data.knocks.map((k) => <KnockCard key={k.knockId} k={k} owner={data.owner} wallet={wallet} onDone={refresh} />)}
           </ul>
         )}
-      </section>
-    </main>
+      </Panel>
+    </div>
   );
 }

@@ -1,9 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
+import { Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { Address } from "viem";
+import { MICRO_LABEL, Panel, StatusPill } from "@/components/portal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useApp } from "../../app/context";
 import { signSetTerms, type Wallet } from "../../sign/flow";
 import { formatUsd, formatWindow, parseUsd } from "../../ui/format";
+import { OutcomeText, SELECT, type Outcome } from "../../ui/status";
 import { messageOf } from "./errors";
 
 const WINDOWS = [300n, 3600n, 86400n, 259200n, 604800n];
@@ -14,7 +19,7 @@ export function TermsForm({ owner, wallet }: { owner: Address; wallet: Wallet })
   const [amount, setAmount] = useState("1.00");
   const [window, setWindow] = useState("259200");
   const [active, setActive] = useState(true);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(e: FormEvent) {
@@ -24,49 +29,54 @@ export function TermsForm({ owner, wallet }: { owner: Address; wallet: Wallet })
     try {
       amountUsd = parseUsd(amount);
     } catch (err) {
-      setStatus(messageOf(err));
+      setStatus({ text: messageOf(err), ok: false });
       return;
     }
     setBusy(true);
     try {
       const body = await signSetTerms(wallet, cfg, { amountUsd, replyWindow: BigInt(window), active, owner });
       const r = await api.setTerms(body);
-      setStatus(`Terms sent. Transaction ${r.txHash}.`);
+      setStatus({ text: `Terms sent. Transaction ${r.txHash}.`, ok: true });
       await current.refetch();
     } catch (err) {
-      setStatus(messageOf(err));
+      setStatus({ text: messageOf(err), ok: false });
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="space-y-2">
-      <h2 className="font-semibold">Terms</h2>
-      {current.data ? (
-        <p className="text-sm">
-          Now: {formatUsd(BigInt(current.data.amountUsd))}, {formatWindow(BigInt(current.data.replyWindow))},{" "}
-          {current.data.active ? "open" : "closed"}.
-        </p>
-      ) : null}
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-3 text-sm">
-        <label className="flex flex-col">
-          Deposit in US dollars
-          <input className="rounded border px-2 py-1" value={amount} onChange={(e) => setAmount(e.target.value)} />
+    <Panel
+      title="Terms"
+      subtitle={current.data ? (
+        <span className="flex flex-wrap items-center gap-1.5">
+          Now: <span className="font-money font-semibold text-foreground">{formatUsd(BigInt(current.data.amountUsd))}</span>,{" "}
+          {formatWindow(BigInt(current.data.replyWindow))},{" "}
+          <StatusPill tone={current.data.active ? "ok" : "muted"}>{current.data.active ? "open" : "closed"}</StatusPill>
+        </span>
+      ) : undefined}
+    >
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+        <label className="flex w-40 flex-col gap-1.5">
+          <span className={MICRO_LABEL}>Deposit in US dollars</span>
+          <Input className="h-9 rounded-lg px-3 font-money text-sm" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
-        <label className="flex flex-col">
-          Reply window
-          <select className="rounded border px-2 py-1" value={window} onChange={(e) => setWindow(e.target.value)}>
+        <label className="flex w-40 flex-col gap-1.5">
+          <span className={MICRO_LABEL}>Reply window</span>
+          <select className={SELECT} value={window} onChange={(e) => setWindow(e.target.value)}>
             {WINDOWS.map((w) => <option key={w.toString()} value={w.toString()}>{formatWindow(w)}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-1">
-          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Open for knocks
+        <label className="flex h-9 items-center gap-2 text-sm">
+          <input type="checkbox" className="size-4 accent-primary" checked={active} onChange={(e) => setActive(e.target.checked)} /> Open for knocks
         </label>
-        <button type="submit" disabled={busy} className="rounded border px-3 py-1 disabled:opacity-50">Publish terms</button>
+        <Button type="submit" disabled={busy}>
+          <Send />
+          Publish terms
+        </Button>
       </form>
-      <p className="text-xs text-slate-600">Your wallet switches to the terms chain to sign.</p>
-      {status ? <p className="text-sm">{status}</p> : null}
-    </section>
+      <p className="mt-3 text-muted-foreground text-xs">Your wallet switches to the terms chain to sign.</p>
+      <OutcomeText outcome={status} className="mt-2" />
+    </Panel>
   );
 }

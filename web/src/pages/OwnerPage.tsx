@@ -1,6 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { isAddress, type Address } from "viem";
+import { LoadingState, MICRO_LABEL, PageHeader, Panel, StatusPill } from "@/components/portal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useApp } from "../app/context";
 import type { RecordCounts } from "../chain/reads";
 import { formatUsd, formatWindow } from "../ui/format";
@@ -27,40 +31,51 @@ export function OwnerPage({ owner }: { owner: string }) {
   }
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 p-6">
-      <h1 className="break-all text-xl font-semibold">Inbox {owner}</h1>
-      <section>
-        <h2 className="font-semibold">Terms</h2>
-        {terms.isPending ? <p>Loading…</p> : terms.isError ? <p>{terms.error.message}</p> : (
-          <dl className="grid grid-cols-[10rem_1fr] gap-y-1 text-sm">
-            <dt>Deposit</dt><dd>{formatUsd(BigInt(terms.data.amountUsd))}</dd>
-            <dt>Reply window</dt><dd>{formatWindow(BigInt(terms.data.replyWindow))}</dd>
-            <dt>Open</dt><dd>{terms.data.active ? "yes" : "no"}</dd>
+    <div className="space-y-5">
+      <PageHeader title="Inbox" subtitle={<span className="break-all font-mono text-xs">{owner}</span>} />
+      <Panel title="Terms">
+        {terms.isPending ? <LoadingState>Loading…</LoadingState> : terms.isError ? (
+          <p className="text-muted-foreground text-sm">{terms.error.message}</p>
+        ) : (
+          <dl className="grid gap-5 sm:grid-cols-3">
+            <div>
+              <dt className={MICRO_LABEL}>Deposit</dt>
+              <dd className="mt-2 font-money font-semibold text-[22px] text-foreground leading-none">{formatUsd(BigInt(terms.data.amountUsd))}</dd>
+            </div>
+            <div>
+              <dt className={MICRO_LABEL}>Reply window</dt>
+              <dd className="mt-2 font-semibold text-[22px] text-foreground leading-none">{formatWindow(BigInt(terms.data.replyWindow))}</dd>
+            </div>
+            <div>
+              <dt className={MICRO_LABEL}>Open</dt>
+              <dd className="mt-2"><StatusPill tone={terms.data.active ? "ok" : "muted"}>{terms.data.active ? "yes" : "no"}</StatusPill></dd>
+            </div>
           </dl>
         )}
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-semibold">How to knock</h2>
-        <p className="text-sm">
-          Agents follow <a className="underline" href="/knock.md">knock.md</a>. The first request is{" "}
-          <code className="break-all">POST /i/{owner}/knocks</code>.
+      </Panel>
+      <Panel title="How to knock">
+        <p className="text-muted-foreground text-sm leading-relaxed">
+          Agents follow <a className="font-medium text-primary underline-offset-4 hover:underline" href="/knock.md">knock.md</a>. The first request is{" "}
+          <code className="break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-foreground text-xs">POST /i/{owner}/knocks</code>.
         </p>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-semibold">This inbox's record of a sender</h2>
-        <form onSubmit={lookUp} className="flex gap-2">
+      </Panel>
+      <Panel title="This inbox's record of a sender">
+        <form onSubmit={lookUp} className="flex flex-col gap-2 sm:flex-row">
           <label className="sr-only" htmlFor="payer">Sender address</label>
-          <input id="payer" className="flex-1 rounded border px-2 py-1 font-mono text-sm"
+          <Input id="payer" className="h-9 flex-1 rounded-lg px-3 font-mono text-sm"
             value={payer} onChange={(e) => setPayer(e.target.value)} placeholder="0x…" />
-          <button type="submit" disabled={!recordReader} className="rounded border px-3 py-1 disabled:opacity-50">Look up</button>
+          <Button type="submit" disabled={!recordReader}>
+            <Search />
+            Look up
+          </Button>
         </form>
         {record ? (
-          <p className="text-sm">
+          <p className="mt-3 text-sm">
             Replied {record.replied.toString()} · Junked {record.junked.toString()} · Expired {record.expired.toString()}, in this inbox.
           </p>
         ) : null}
-        {error ? <p className="text-sm text-red-700">{error}</p> : null}
-      </section>
-    </main>
+        {error ? <p className="mt-3 text-destructive text-sm">{error}</p> : null}
+      </Panel>
+    </div>
   );
 }

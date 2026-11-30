@@ -359,6 +359,7 @@ Times are KST and are estimates. The rows run one after another.
 | Thu 3 Dec, until 10:00 | README, site, X post and the DoraHacks form only |
 
 - **Early warning:** if the contract and its Foundry tests are not green by Tue 1 Dec 10:00, step 6 slips and the cut line takes MCP first.
+- **2026-11-30 (Plan 4):** the MCP server for senders and `McpKnockClient` are built and tested, so the MCP cut no longer applies. E2E step 2 can run over MCP (`--transport mcp`).
 - **HSP fallback (D9):** if the IP is not allowlisted by Wed 2 Dec 18:00, the E2E runs on the stand-in on testnet 133. The README and video say plainly that HSP was a stand-in and show no HSP transaction hashes or attribution results.
 - **Deployments:** both deployments come from the same commit, which the README records. Both are verified on their explorers.
 - **README:** the four-row table with one transaction hash per row, which network HSP paid on, the statement that mainnet holds terms but no deposits, both contract addresses, the E2E transaction hashes, the EOA-only limitation, the note that replied and junked are set only by the inbox owner's signature, expired can be raised by anyone, and totals across inboxes can be inflated with a second wallet, and the roadmap.

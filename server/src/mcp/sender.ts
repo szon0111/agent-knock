@@ -71,10 +71,21 @@ export function buildSenderMcp(svc: KnockService, ip: string): McpServer {
 /** Stateless Streamable HTTP: a new server and transport per request (pattern verified 2026-11-30). */
 export function mountSenderMcp(app: Hono, svc: KnockService): void {
   app.post("/mcp", async (c) => {
+    let body: unknown;
+    try {
+      body = JSON.parse(await c.req.text());
+    } catch {
+      return c.json({ jsonrpc: "2.0", error: { code: -32700, message: "Parse error: the body must be JSON" }, id: null }, 400);
+    }
+    // A JSON-RPC batch would run its calls concurrently past the count-then-insert rate limit.
+    // MCP 2025-06-18 removed batching, and McpKnockClient never batches.
+    if (Array.isArray(body)) {
+      return c.json({ error: "batch_not_supported", message: "send one JSON-RPC message per request" }, 400);
+    }
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     const server = buildSenderMcp(svc, c.req.header("fly-client-ip") ?? "local");
     await server.connect(transport);
-    return transport.handleRequest(c.req.raw);
+    return transport.handleRequest(c.req.raw, { parsedBody: body });
   });
   // C5: stateless, so no GET stream and no session to DELETE.
   app.all("/mcp", (c) =>

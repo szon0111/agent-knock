@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createApp } from "../src/app";
+import { knocks } from "../src/db/schema";
 import { AUTH_LIFETIME_S, AUTH_PAST_QUOTE_S, QUOTE_CAP_PCT } from "../src/knockmd";
 import { KnockService } from "../src/knocks/service";
 import { SENDER_TOOLS, buildSenderMcp } from "../src/mcp/sender";
@@ -141,5 +142,26 @@ test("C5: /mcp accepts POST only; GET and DELETE answer 405", async () => {
   for (const method of ["GET", "DELETE"]) {
     const res = await h.request("/mcp", { method, headers: { accept: "application/json, text/event-stream" } });
     expect(res.status).toBe(405);
+  }
+});
+
+test("a JSON-RPC batch to /mcp is refused with 400, so it cannot bypass the IP rate limit", async () => {
+  const h2 = await harness({ env: { RATE_IP_PER_HOUR: "1" } });
+  try {
+    const callStart = (id: number) => ({
+      jsonrpc: "2.0", id, method: "tools/call",
+      params: { name: "start_knock", arguments: { owner: h2.owner.address, message: `batch ${id}`, payer: h2.payer.address } },
+    });
+    const res = await h2.request("/mcp", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "fly-client-ip": "198.51.100.88" },
+      body: JSON.stringify([callStart(1), callStart(2)]),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("batch_not_supported");
+    const rows = await h2.db.select().from(knocks);
+    expect(rows).toHaveLength(0);
+  } finally {
+    await h2.stop();
   }
 });

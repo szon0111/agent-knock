@@ -1,3 +1,5 @@
+import { AnthropicAgentModel, type AgentModel } from "./agent/model";
+import { runAgent } from "./agent/run";
 import { createPublicClient, http, type Address } from "viem";
 import { makeQueue, PaymentChain, TermsChain, type TxQueue } from "./chain";
 import { ConfigError, type Config, type HspMode } from "./config";
@@ -41,6 +43,7 @@ export class Runtime {
 
   private constructor(
     readonly config: Config, readonly db: Db, readonly hsp: HspClient, readonly standin: Standin | null,
+    readonly agentModel: AgentModel | null,
   ) {
     this.jobs = new Jobs(this);
   }
@@ -49,7 +52,7 @@ export class Runtime {
    * Builds the runtime. In standin mode with no HSP_URL, the stand-in is
    * mounted on this server and `selfUrl` must point at it.
    */
-  static async create(config: Config, opts: { db?: Db; hsp?: HspClient; selfUrl?: string } = {}): Promise<Runtime> {
+  static async create(config: Config, opts: { db?: Db; hsp?: HspClient; selfUrl?: string; agentModel?: AgentModel } = {}): Promise<Runtime> {
     const db = opts.db ?? (await createDb({ databaseUrl: config.databaseUrl ?? undefined, dataDir: config.pgliteDir ?? undefined }));
     let standin: Standin | null = null;
     if (config.hspMode === "standin" && !config.hspUrl && config.standin && config.payment) {
@@ -59,7 +62,8 @@ export class Runtime {
     const hspUrl = config.hspUrl ?? (standin ? opts.selfUrl : null);
     if (!opts.hsp && !hspUrl) throw new ConfigError("HSP_URL is required (or STANDIN_TOKEN and STANDIN_MINTER_KEY in standin mode)");
     const hsp = opts.hsp ?? new McpHspClient(hspUrl!, config.merchantName, db);
-    return new Runtime(config, db, hsp, standin);
+    const agentModel = opts.agentModel ?? (config.agentEnabled ? new AnthropicAgentModel(config.agentModel) : null);
+    return new Runtime(config, db, hsp, standin, agentModel);
   }
 
   /**
@@ -128,7 +132,13 @@ export class Runtime {
     void tick();
   }
 
+  /** The poller calls the receiving agent after each delivery. */
+  wireHooks(): void {
+    this.jobs.setHooks({ onDelivered: async (id) => void (await runAgent(this, id)) });
+  }
+
   startJobs(): void {
+    this.wireHooks();
     this.jobs.start();
   }
 

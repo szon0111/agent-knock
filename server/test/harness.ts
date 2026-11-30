@@ -5,6 +5,7 @@ import { foundry } from "viem/chains";
 import { eq } from "drizzle-orm";
 import { hydrateTypedData, type TypedDataJson } from "@agent-knock/shared";
 import { ANVIL_KEYS, deployFixture, ownerSetTerms, startAnvil, type Anvil, type Fixture } from "@agent-knock/shared/testing";
+import type { AgentModel } from "../src/agent/model";
 import { createApp } from "../src/app";
 import { loadConfig } from "../src/config";
 import { createDb, type Db } from "../src/db";
@@ -18,6 +19,7 @@ export interface HarnessOptions {
   decimals?: number;
   /** null = publish no terms. Default: 100 cents, 300 seconds, active. */
   terms?: { amountUsd: bigint; replyWindow: bigint; active: boolean } | null;
+  agentModel?: AgentModel;
 }
 
 export async function harness(opts: HarnessOptions = {}) {
@@ -44,8 +46,9 @@ export async function harness(opts: HarnessOptions = {}) {
     RELAY_PER_OWNER_PER_DAY: "1000",
     ...opts.env,
   };
-  const runtime = await Runtime.create(loadConfig(env), { db });
+  const runtime = await Runtime.create(loadConfig(env), { db, agentModel: opts.agentModel });
   await runtime.loadChainConfigOnce();
+  runtime.wireHooks();
   const app = createApp({ runtime });
   const terms = opts.terms === undefined ? { amountUsd: 100n, replyWindow: 300n, active: true } : opts.terms;
   if (terms) await ownerSetTerms(anvil.rpcUrl, fx.bond, ANVIL_KEYS.owner, terms.amountUsd, terms.replyWindow, terms.active);

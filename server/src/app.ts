@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { ApiError } from "./errors";
 import { outboundIp, type Fetcher } from "./ip";
 import { renderKnockMd } from "./knockmd";
+import { mountSenderMcp } from "./mcp/sender";
 import { mountKnockRoutes } from "./routes/knocks";
 import { mountOwnerRoutes } from "./routes/owners";
 import type { Runtime } from "./runtime";
@@ -63,6 +64,7 @@ export function createApp(
   const postOnly: MiddlewareHandler = (c, next) => (c.req.method === "POST" || c.req.method === "PUT" ? limit(c, next) : next());
   app.use("/i/*", postOnly);
   app.use("/knocks/*", postOnly);
+  app.use("/mcp", postOnly);
 
   const requireReady: MiddlewareHandler = async (_c, next) => {
     if (!rt) throw new ApiError(503, "not_configured", "server is not configured");
@@ -71,7 +73,11 @@ export function createApp(
   };
   app.use("/i/*", requireReady);
   app.use("/knocks/*", requireReady);
-  if (rt) mountKnockRoutes(app, rt);
+  app.use("/mcp", requireReady);
+  if (rt) {
+    const knockService = mountKnockRoutes(app, rt);
+    mountSenderMcp(app, knockService);
+  }
   if (rt) {
     app.use("/auth/*", postOnly);
     app.use("/owners/*", postOnly);

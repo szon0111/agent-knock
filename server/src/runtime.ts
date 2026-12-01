@@ -71,7 +71,9 @@ export class Runtime {
     }
     const hspUrl = config.hspUrl ?? (standin ? opts.selfUrl : null);
     if (!opts.hsp && !hspUrl) throw new ConfigError("HSP_URL is required (or STANDIN_TOKEN and STANDIN_MINTER_KEY in standin mode)");
-    const hsp = opts.hsp ?? new McpHspClient(hspUrl!, config.merchantName, db);
+    const hsp = opts.hsp ?? new McpHspClient(hspUrl!, config.merchantName, db, {
+      pick: { chainId: config.hspChainId, symbol: config.hspTokenSymbol },
+    });
     const agentModel = opts.agentModel ?? (config.agentEnabled ? new AnthropicAgentModel(config.agentModel) : null);
     return new Runtime(config, db, hsp, standin, agentModel);
   }

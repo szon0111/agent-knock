@@ -1,4 +1,4 @@
-import { EXPECTED, TOOLS, parseChainConfig } from "./fields";
+import { EXPECTED, TOOLS, parseChainConfig, type ChainPick } from "./fields";
 
 export const SNAPSHOT_BEGIN = "-----BEGIN HSP SNAPSHOT-----";
 export const SNAPSHOT_END = "-----END HSP SNAPSHOT-----";
@@ -26,7 +26,7 @@ export interface Finding {
 }
 
 /** Every difference between the live schema and what fields.ts sends and reads. */
-export function compareSnapshot(s: HspSnapshot): Finding[] {
+export function compareSnapshot(s: HspSnapshot, pick: ChainPick = {}): Finding[] {
   const out: Finding[] = [];
   const miss = (tool: string, message: string) => out.push({ level: "mismatch", tool, message });
   const byName = new Map(s.tools.map((t) => [t.name, t]));
@@ -63,14 +63,15 @@ export function compareSnapshot(s: HspSnapshot): Finding[] {
     for (const k of EXPECTED.get_chain_config.result) {
       if (!(k in raw)) miss(cc, `the result has no "${k}" (it has: ${Object.keys(raw).join(", ")})`);
     }
-    // Checked on the raw value, so it is reported even when parseChainConfig throws.
-    const protocol = String(raw.protocol);
-    if (protocol !== "eip3009" && protocol !== "permit2") miss(cc, `protocol "${protocol}" is neither eip3009 nor permit2`);
     try {
-      const c = parseChainConfig(raw);
-      if (!Number.isInteger(c.chainId) || c.chainId <= 0) miss(cc, `chain_id ${String(raw.chain_id)} is not a positive integer`);
-      if (!Number.isInteger(c.decimals) || c.decimals < 2) miss(cc, `decimals ${String(raw.decimals)} is not an integer of 2 or more`);
-      out.push({ level: "info", tool: cc, message: `chain ${c.chainId} (${c.network}), token ${c.token}, ${c.decimals} decimals, protocol ${c.protocol}` });
+      const c = parseChainConfig(raw, pick);
+      if (c.protocol !== "eip3009" && c.protocol !== "permit2") miss(cc, `protocol "${c.protocol}" is neither eip3009 nor permit2`);
+      if (!Number.isInteger(c.chainId) || c.chainId <= 0) miss(cc, `chain_id ${c.chainId} is not a positive integer`);
+      if (!Number.isInteger(c.decimals) || c.decimals < 2) miss(cc, `decimals ${c.decimals} is not an integer of 2 or more`);
+      out.push({
+        level: "info", tool: cc,
+        message: `chain ${c.chainId} (${c.network}), token ${c.symbol} ${c.token}, ${c.decimals} decimals, protocol ${c.protocol}`,
+      });
     } catch (e) {
       miss(cc, `parseChainConfig failed: ${(e as Error).message.split("\n")[0]}`);
     }

@@ -49,6 +49,9 @@ export interface Config {
   reconcileMs: number;
   /** How long the readiness loop waits between get_chain_config retries (CONFIG_RETRY_MS, default 5 minutes; D4). */
   configRetryMs: number;
+  /** Which of HSP's networks and tokens to pay with (get_chain_config lists several). */
+  hspChainId: number | null;
+  hspTokenSymbol: string;
 }
 
 type Env = Record<string, string | undefined>;
@@ -127,6 +130,8 @@ export function loadConfig(env: Env): Config {
     rateInboxPerHour: num("RATE_INBOX_PER_HOUR", 50),
     pollMs: num("POLL_MS", 15_000),
     configRetryMs: num("CONFIG_RETRY_MS", 300_000),
+    hspChainId: env.HSP_CHAIN_ID ? num("HSP_CHAIN_ID", 0) : null,
+    hspTokenSymbol: env.HSP_TOKEN_SYMBOL?.trim() || "USDC",
     sweepMs: num("SWEEP_MS", 30_000),
     cartTtlMs: num("CART_TTL_MS", 30 * 60_000),
     pgliteDir: env.PGLITE_DIR || null,

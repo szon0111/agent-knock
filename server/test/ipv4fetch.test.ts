@@ -64,7 +64,7 @@ describe("the HSP client and the probe use the IPv4 fetch", () => {
     const { McpHspClient } = await import("../src/hsp/client");
     const urls: string[] = [];
     const spy = (async (u: string | URL | Request) => { urls.push(String(u)); return new Response("blocked", { status: 403 }); }) as typeof fetch;
-    const c = new McpHspClient("https://hsp.example.test/", "team", null, spy);
+    const c = new McpHspClient("https://hsp.example.test/", "team", null, { fetch: spy });
     await c.getChainConfig().catch(() => {});
     expect(urls.length).toBeGreaterThan(0);
   });

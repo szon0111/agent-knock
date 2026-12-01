@@ -4,6 +4,10 @@ primary_region = "nrt"
 [env]
   HSP_MODE = "live"
   HSP_MERCHANT_NAME = "onchaintom"
+  # get_chain_config lists five testnets (2026-12-01). Pay with USDC (EIP-3009) on HSK testnet 133,
+  # where KnockBond is deployed: 0x8FE3cB719Ee4410E236Cd6b72ab1fCDC06eF53c6, 6 decimals.
+  HSP_CHAIN_ID = "133"
+  HSP_TOKEN_SYMBOL = "USDC"
   # Deploy block of KnockBond 0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b on HSK testnet 133
   # (shared/deployments.json). Change it with PAYMENT_CONTRACT if HSP pays on another chain.
   PAYMENT_FROM_BLOCK = "36421769"

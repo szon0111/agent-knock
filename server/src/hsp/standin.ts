@@ -37,6 +37,8 @@ const MINT_ABI = [
   },
 ] as const;
 
+const STANDIN_PERMIT2_SPENDER = "0x4020615294c913F045dc10f0a5cdEbd86c280001";
+
 class StandinError extends Error {
   constructor(readonly code: number, message: string) {
     super(message);
@@ -135,11 +137,12 @@ export class Standin {
     const s = new McpServer({ name: "hsp-standin", version: "0.1.0" });
 
     this.register(s, "get_chain_config", {}, async () => ({
-      network: "standin-anvil",
-      chain_id: this.o.chainId,
-      token_address: this.o.token,
-      decimals: await this.tokenDecimals(),
-      protocol: this.o.protocol ?? "eip3009",
+      networks: [{ chain_id: this.o.chainId, name: "standin-anvil", display_name: "HSP stand-in", is_testnet: true }],
+      tokens: [{
+        address: this.o.token, chain_id: this.o.chainId, decimals: await this.tokenDecimals(),
+        payment_protocol: this.o.protocol ?? "eip3009", symbol: "USDC", name: this.o.tokenName ?? "USD Coin", version: "2",
+        permit2_spender: this.o.permit2Spender ?? STANDIN_PERMIT2_SPENDER,
+      }],
     }));
 
     this.register(s, "create_order", { merchant_name: z.string(), pay_to: z.string(), cart_mandate: z.any() }, async (a) => {
@@ -152,10 +155,10 @@ export class Standin {
       return { flow_id: flowId, payment_request_id: `pr-${this.seq}` };
     });
 
-    this.register(s, "prepare_payment", { flow_id: z.string(), payer_address: z.string(), protocol: z.string() }, async (a) => {
+    this.register(s, "prepare_payment", { flow_id: z.string(), payer: z.string(), protocol: z.string() }, async (a) => {
       const o = this.order(a.flow_id);
       const decimals = await this.tokenDecimals();
-      o.payer = getAddress(a.payer_address);
+      o.payer = getAddress(a.payer);
       o.quoteSeq += 1;
       o.quoteExpiresAt = Date.now() + (this.o.quoteTtlMs ?? 300_000);
       o.tokenTotalRaw = o.amountUsdCents * 10n ** BigInt(decimals - 2) + (this.o.feeRaw ?? 0n);
@@ -195,7 +198,7 @@ export class Standin {
           primaryType: "PermitWitnessTransferFrom",
           message: {
             permitted: { token: this.o.token, amount: o.tokenTotalRaw.toString() },
-            spender: this.o.permit2Spender ?? "0x4020615294c913F045dc10f0a5cdEbd86c280001",
+            spender: this.o.permit2Spender ?? STANDIN_PERMIT2_SPENDER,
             nonce: BigInt(o.cartHash).toString(),
             deadline: String(Math.floor(o.quoteExpiresAt / 1000)),
             witness: { to: o.payTo, validAfter: "0" },
@@ -244,17 +247,20 @@ export class Standin {
           o.txSignature = hash;
         }
       }
-      return { status: o.status };
+      return { data: { status: o.status } };
     });
 
     this.register(s, "query_payment", { flow_id: z.string(), expected_merchant_name: z.string() }, async (a) => {
       const o = this.order(a.flow_id);
       if (!o.forced && o.submitted) o.status = "payment-safe";
       return {
+        merchant_name: o.merchantName,
+        expected_merchant_name: a.expected_merchant_name,
+        payment_request_id: o.paymentRequestId,
+        flow_id: o.flowId,
         status: o.status,
-        tx_signature: o.txSignature ?? null,
         attribution_verified: a.expected_merchant_name === o.merchantName,
-        status_reason: o.statusReason ?? null,
+        payment: { status: o.status, tx_signature: o.txSignature ?? "", status_reason: o.statusReason ?? "" },
       };
     });
 
@@ -263,7 +269,10 @@ export class Standin {
       return { flow_id: o.flowId, status: o.status, pay_to: o.payTo, merchant_name: o.merchantName };
     });
 
-    this.register(s, "estimate_fee", { flow_id: z.string() }, async () => ({ fee_raw: "0", gas_fee_advanced: true }));
+    this.register(
+      s, "estimate_fee", { payment_request_id: z.string(), payment_payload: z.string(), merchant_name: z.string() },
+      async () => ({ token_total_raw: "0", gas_fee: "0" }),
+    );
 
     return s;
   }

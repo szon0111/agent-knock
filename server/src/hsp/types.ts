@@ -22,6 +22,8 @@ export interface ChainConfig {
   token: Address;
   decimals: number;
   protocol: string;
+  /** The token symbol, sent as `coin` in the cart (for example USDC). */
+  symbol: string;
 }
 
 export interface Order {
@@ -103,9 +105,9 @@ export interface HspClient {
   createOrder(i: CreateOrderInput, ctx?: CallCtx): Promise<Order>;
   preparePayment(i: { flowId: string; payer: Address; protocol: string }, ctx?: CallCtx): Promise<PreparedPayment>;
   finalizePayment(i: { signature: Hex; prepared: PreparedPayment }, ctx?: CallCtx): Promise<FinalizedPayment>;
-  submitPayment(i: { paymentMandateJson: string }, ctx?: CallCtx): Promise<{ status: string }>;
+  submitPayment(i: { paymentMandateJson: string }, ctx?: CallCtx): Promise<{ status: string | null }>;
   queryPayment(i: { flowId: string }, ctx?: CallCtx): Promise<PaymentQuery>;
   getOrder(i: { flowId: string }, ctx?: CallCtx): Promise<unknown>;
-  estimateFee(i: { flowId: string }, ctx?: CallCtx): Promise<unknown>;
+  estimateFee(i: { paymentRequestId: string; paymentPayloadBase64: string }, ctx?: CallCtx): Promise<unknown>;
   close(): Promise<void>;
 }

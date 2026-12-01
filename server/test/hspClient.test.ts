@@ -33,7 +33,7 @@ afterAll(async () => {
 });
 
 test("getChainConfig parses the stand-in's answer", async () => {
-  expect(await hsp.getChainConfig()).toEqual({ network: "standin-anvil", chainId: 31337, token: fx.token, decimals: 6, protocol: "eip3009" });
+  expect(await hsp.getChainConfig()).toEqual({ network: "standin-anvil", chainId: 31337, token: fx.token, decimals: 6, protocol: "eip3009", symbol: "USDC" });
 });
 
 test("order, prepare, finalize, submit and query, each logged with its knock ID", async () => {

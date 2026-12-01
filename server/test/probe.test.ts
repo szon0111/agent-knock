@@ -38,7 +38,7 @@ test("the probe lists all eight tools and reads the chain config, calling nothin
   ]);
   expect(s.tools.find((t) => t.name === "create_order")!.inputSchema!.properties).toHaveProperty("pay_to");
   expect(s.chainConfig.ok).toBe(true);
-  if (s.chainConfig.ok) expect(s.chainConfig.raw.chain_id).toBe(31337);
+  if (s.chainConfig.ok) expect((s.chainConfig.raw.networks as { chain_id: number }[])[0]!.chain_id).toBe(31337);
   expect([...new Set(standin.calls.map((c) => c.tool))]).toEqual([...PROBE_CALLS]);
 });
 

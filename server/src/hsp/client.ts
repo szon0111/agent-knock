@@ -21,7 +21,16 @@ function jsonSafe(v: unknown): unknown {
 export class McpHspClient implements HspClient {
   private client: Client | null = null;
 
-  constructor(private url: string, private merchantName: string, private db: Db | null, private fetchImpl: typeof fetch = ipv4Fetch) {}
+  private fetchImpl: typeof fetch;
+  private pick: f.ChainPick;
+
+  constructor(
+    private url: string, private merchantName: string, private db: Db | null,
+    opts: { fetch?: typeof fetch; pick?: f.ChainPick } = {},
+  ) {
+    this.fetchImpl = opts.fetch ?? ipv4Fetch;
+    this.pick = opts.pick ?? {};
+  }
 
   private async conn(): Promise<Client> {
     if (!this.client) {
@@ -80,7 +89,7 @@ export class McpHspClient implements HspClient {
   }
 
   async getChainConfig(ctx?: CallCtx): Promise<ChainConfig> {
-    return f.parseChainConfig(await this.call(f.TOOLS.getChainConfig, {}, ctx));
+    return f.parseChainConfig(await this.call(f.TOOLS.getChainConfig, {}, ctx), this.pick);
   }
 
   async createOrder(i: CreateOrderInput, ctx?: CallCtx): Promise<Order> {
@@ -95,7 +104,7 @@ export class McpHspClient implements HspClient {
     return f.parseFinalized(await this.call(f.TOOLS.finalizePayment, f.finalizeArgs(i), ctx));
   }
 
-  async submitPayment(i: { paymentMandateJson: string }, ctx?: CallCtx): Promise<{ status: string }> {
+  async submitPayment(i: { paymentMandateJson: string }, ctx?: CallCtx): Promise<{ status: string | null }> {
     return f.parseSubmit(await this.call(f.TOOLS.submitPayment, f.submitArgs(i), ctx));
   }
 
@@ -107,8 +116,8 @@ export class McpHspClient implements HspClient {
     return this.call(f.TOOLS.getOrder, { flow_id: i.flowId }, ctx);
   }
 
-  async estimateFee(i: { flowId: string }, ctx?: CallCtx): Promise<unknown> {
-    return this.call(f.TOOLS.estimateFee, { flow_id: i.flowId }, ctx);
+  async estimateFee(i: { paymentRequestId: string; paymentPayloadBase64: string }, ctx?: CallCtx): Promise<unknown> {
+    return this.call(f.TOOLS.estimateFee, f.estimateArgs(i, this.merchantName), ctx);
   }
 
   async close(): Promise<void> {

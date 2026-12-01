@@ -3,6 +3,7 @@
  * Usage: bun server/scripts/hsp-compare.ts <snapshot file> [more files...]
  * Given several files (for example the glob docs/hsp/snapshot-*.txt, which sorts oldest first),
  * it compares the LAST one, the newest timestamped snapshot.
+ * HSP_CHAIN_ID and HSP_TOKEN_SYMBOL choose the network and token, as on the server.
  */
 import { compareSnapshot, extractSnapshot, formatFindings } from "../src/hsp/compare";
 
@@ -13,6 +14,7 @@ if (!file) {
   process.exit(2);
 }
 console.log(`comparing ${file}`);
-const findings = compareSnapshot(extractSnapshot(await Bun.file(file).text()));
+const pick = { chainId: process.env.HSP_CHAIN_ID ? Number(process.env.HSP_CHAIN_ID) : null, symbol: process.env.HSP_TOKEN_SYMBOL || "USDC" };
+const findings = compareSnapshot(extractSnapshot(await Bun.file(file).text()), pick);
 console.log(formatFindings(findings));
 process.exit(findings.some((f) => f.level === "mismatch") ? 1 : 0);

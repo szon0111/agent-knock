@@ -9,6 +9,7 @@ import {
   type Order, type PaymentQuery, type PreparedPayment,
 } from "./types";
 import { errText } from "../redact";
+import { ipv4Fetch } from "./ipv4fetch";
 
 type Raw = Record<string, unknown>;
 
@@ -20,12 +21,12 @@ function jsonSafe(v: unknown): unknown {
 export class McpHspClient implements HspClient {
   private client: Client | null = null;
 
-  constructor(private url: string, private merchantName: string, private db: Db | null) {}
+  constructor(private url: string, private merchantName: string, private db: Db | null, private fetchImpl: typeof fetch = ipv4Fetch) {}
 
   private async conn(): Promise<Client> {
     if (!this.client) {
       const c = new Client({ name: "agent-knock", version: "0.1.0" });
-      await c.connect(new StreamableHTTPClientTransport(new URL(this.url)));
+      await c.connect(new StreamableHTTPClientTransport(new URL(this.url), { fetch: this.fetchImpl }));
       this.client = c;
     }
     return this.client;

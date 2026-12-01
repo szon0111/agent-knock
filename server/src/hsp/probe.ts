@@ -3,6 +3,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { TOOLS } from "./fields";
 import type { HspSnapshot, ToolSchema } from "./compare";
 import { errText } from "../redact";
+import { ipv4Fetch } from "./ipv4fetch";
 
 /** The only tool the probe calls. It creates nothing: no order, no payment. */
 export const PROBE_CALLS = [TOOLS.getChainConfig] as const;
@@ -19,11 +20,11 @@ function short(text: string): string {
  * Reads the live HSP schema: tools with their input and output schemas, and get_chain_config.
  * Never throws; a failure is recorded in the snapshot. Run it on the allowlisted machine.
  */
-export async function probeHsp(url: string): Promise<HspSnapshot> {
+export async function probeHsp(url: string, fetchImpl: typeof fetch = ipv4Fetch): Promise<HspSnapshot> {
   const snap: HspSnapshot = { probedAt: new Date().toISOString(), url, server: null, tools: [], chainConfig: { ok: false, error: "not run" } };
   const client = new Client({ name: "agent-knock-probe", version: "0.5.0" });
   try {
-    await client.connect(new StreamableHTTPClientTransport(new URL(url)));
+    await client.connect(new StreamableHTTPClientTransport(new URL(url), { fetch: fetchImpl }));
   } catch (e) {
     snap.chainConfig = { ok: false, error: short(`connect failed: ${errText(e)}`) };
     return snap;

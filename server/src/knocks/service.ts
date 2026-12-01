@@ -95,6 +95,9 @@ export class KnockService {
       );
       flowId = order.flowId;
       await this.db.update(knocks).set({ flowId: order.flowId, paymentRequestId: order.paymentRequestId }).where(eq(knocks.id, knockId));
+      // HSP's create_order description: call get_order with flow_id before signing. Nothing is signed yet,
+      // so a failure here fails the knock like a failed create_order.
+      await this.rt.hsp.getOrder({ flowId: order.flowId }, { knockId });
     } catch (e) {
       await this.fail(knockId, "create_order_failed", e);
       throw hspFailure("HSP did not create the order; start a new knock", e);

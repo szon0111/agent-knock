@@ -15,10 +15,13 @@ The end-to-end run then uses the stand-in on testnet 133, and the README and vid
    ```
    - **Expected when access works:** `exit 0`. The file holds `-----BEGIN HSP SNAPSHOT-----` and `"ok": true`.
    - **Expected while HSP still blocks the IP:** `exit 1`, and the error contains `Sorry, you have been blocked`. Stop, and tell the user, who follows up on HSP's allowlist spreadsheet.
+   - **Found on 2026-12-01:** the app also has an IPv6 egress (`2a09:8280:e625:1:0:22f:6667:0`, see `fly ips list -a agent-knock`), and HSP's host has AAAA records. A plain `fetch` therefore left over IPv6 and was blocked even after HSP allowlisted the IPv4 address. The HSP client and the probe now connect over IPv4 only (`server/src/hsp/ipv4fetch.ts`). If the block page names an IPv6 address, that code path is not in use.
 2. **Compare it with `fields.ts`.**
    ```bash
-   bun server/scripts/hsp-compare.ts "$SNAP"
+   HSP_CHAIN_ID=133 HSP_TOKEN_SYMBOL=USDC bun server/scripts/hsp-compare.ts "$SNAP"
    ```
+   - `get_chain_config` lists several networks and tokens. `HSP_CHAIN_ID` and `HSP_TOKEN_SYMBOL` choose one, the same as the settings in `fly.toml`.
+   - **Result on 2026-12-01** (`docs/hsp/snapshot-20261201-150441.txt`): 5 testnets, 11 tokens. On chain 133: USDC `0x8FE3cB719Ee4410E236Cd6b72ab1fCDC06eF53c6` (6 decimals, `eip3009`) and USDT `0x372325443233fEbaC1F6998aC750276468c83CC6` (`permit2`). Agent Knock pays with chain 133 USDC, so KnockBond stays where it is, and step 4 does not apply. After the fixes in commit `552af20`: `0 mismatches`.
    - Use the same shell as step 1, so `$SNAP` names the snapshot you just took. In a new shell, pass `docs/hsp/snapshot-*.txt`: the script compares the last file, which is the newest.
    - **Expected:** a line `N mismatches, M notes`.
    - The `note get_chain_config` line names the chain, the token, the decimals and the protocol. Write all four down.

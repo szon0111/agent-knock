@@ -140,3 +140,12 @@ test("submit with no stored mandate is 409 bad_state and calls no HSP tool (A2)"
   expect(calls("submit_payment")).toBe(before);
   expect((await knockRow(h, k.knockId)).state).toBe("finalized");
 });
+
+// HSP's create_order description (live, 2026-12-01): call get_order with flow_id before signing.
+test("get_order is called once, after create_order and before prepare_payment", async () => {
+  const from = h.standin.calls.length;
+  const k = await start();
+  const tools = h.standin.calls.slice(from).map((c) => c.tool);
+  expect(tools).toEqual(["create_order", "get_order", "prepare_payment"]);
+  expect(h.standin.calls.slice(from).find((c) => c.tool === "get_order")!.args).toEqual({ flow_id: (await knockRow(h, k.knockId)).flowId });
+});

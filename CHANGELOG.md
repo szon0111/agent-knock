@@ -16,7 +16,7 @@ First release with live HSP payments.
 - The sample sender is also a library (`agents/sender/src/index.ts`): the knock flow, every pre-signature check, and HTTP and MCP clients.
 - GitHub Actions CI: Foundry tests, the four Bun suites and the web build.
 - Product documents: architecture, threat model, operations, roadmap.
-- Web app: landing page, receipt links in the inbox, transaction links after each signature.
+- Web app: receipt links in the inbox, transaction links after each signature.
 
 ### Changed
 - HSP is called over IPv4 only, because HSP allowlists the server's IPv4 egress.

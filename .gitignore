@@ -9,3 +9,6 @@ contracts/cache/
 contracts/broadcast/**/dry-run/
 .claude/settings.local.json
 .superpowers/
+
+# Local, filled-in prompts and notes that may hold a test key. Never commit them.
+*.local.md

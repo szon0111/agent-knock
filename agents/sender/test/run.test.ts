@@ -281,3 +281,22 @@ test("without waitForOutcome the run returns at held, as before", async () => {
   const r = await run(client, [true, true], []);
   expect(r.status.state).toBe("held");
 });
+
+test("a reply with terminal control characters is printed with them replaced", async () => {
+  const esc = "\u001b[2J\u001b]0;pwned\u0007Hello\u009bX\nline two";
+  class Replied extends FakeClient {
+    async status(): Promise<KnockStatus> {
+      this.calls.push("status");
+      return { knockId: validResponse(fx).knockId, state: "replied", hspStatus: "payment-safe", replyBy: null, replyText: esc };
+    }
+  }
+  const lines: string[] = [];
+  await runKnock({
+    client: new Replied(validResponse(fx)), chain: reader, account: payer, pinned: { contract: fx.bond, chainId: 31337, token: fx.token },
+    owner: owner.address, message: MESSAGE, prompt: async () => true, log: (l) => lines.push(l), pollMs: 1,
+  });
+  const reply = lines.find((l) => l.startsWith("reply: "))!;
+  expect(reply).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/);
+  expect(reply).toContain("Hello");
+  expect(reply).toContain("\nline two");
+});

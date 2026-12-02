@@ -142,7 +142,8 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
       status = await o.client.status(knockId, token);
     }
   }
-  if (status.state === "replied" && status.replyText != null) log(`reply: ${status.replyText}`);
+  // The reply is untrusted text from the other side: replace terminal control characters, keep newlines.
+  if (status.state === "replied" && status.replyText != null) log(`reply: ${status.replyText.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, "?")}`);
   else if (status.state === "junked") log("the owner marked this knock as junk and kept the deposit");
   else if (status.state === "expired") log("no reply before the deadline; the deposit was refunded");
   return { knockId, knockToken: token, status };

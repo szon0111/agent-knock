@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useApp } from "../../app/context";
 import { signSetTerms, type Wallet } from "../../sign/flow";
 import { formatUsd, formatWindow, parseUsd } from "../../ui/format";
-import { OutcomeText, SELECT, type Outcome } from "../../ui/status";
+import { OutcomeText, PhaseLabel, SELECT, type Outcome, type Phase } from "../../ui/status";
 import { messageOf } from "./errors";
 
 const WINDOWS = [300n, 3600n, 86400n, 259200n, 604800n];
@@ -20,6 +20,7 @@ export function TermsForm({ owner, wallet }: { owner: Address; wallet: Wallet })
   const [active, setActive] = useState(true);
   const [status, setStatus] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<Phase>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -33,7 +34,9 @@ export function TermsForm({ owner, wallet }: { owner: Address; wallet: Wallet })
     }
     setBusy(true);
     try {
+      setPhase("wallet");
       const body = await signSetTerms(wallet, cfg, { amountUsd, replyWindow: BigInt(window), active, owner });
+      setPhase("chain");
       const r = await api.setTerms(body);
       setStatus({ text: "Terms published", ok: true, tx: r.txHash, chainId: cfg.termsChainId });
       await current.refetch();
@@ -41,6 +44,7 @@ export function TermsForm({ owner, wallet }: { owner: Address; wallet: Wallet })
       setStatus({ text: messageOf(err), ok: false });
     } finally {
       setBusy(false);
+      setPhase(null);
     }
   }
 
@@ -70,7 +74,7 @@ export function TermsForm({ owner, wallet }: { owner: Address; wallet: Wallet })
           <input type="checkbox" className="size-4 accent-primary" checked={active} onChange={(e) => setActive(e.target.checked)} /> Open for knocks
         </label>
         <Button type="submit" disabled={busy}>
-          Publish terms
+          <PhaseLabel phase={phase} idle="Publish terms" />
         </Button>
       </form>
       <p className="mt-3 text-muted-foreground text-xs">Your wallet switches to the terms chain to sign.</p>

@@ -1,4 +1,4 @@
-import type { Tone } from "@/components/portal";
+import { Spinner, type Tone } from "@/components/portal";
 import { chainName, explorerTx } from "../chain/chains";
 import { cn } from "@/lib/utils";
 import type { KnockState } from "../api/types";
@@ -61,3 +61,22 @@ export const TEXT_AREA =
 /** A native select in the look of the shadcn Input. */
 export const SELECT =
   "h-11 w-full rounded-lg border border-border bg-background px-3 text-base text-foreground outline-none sm:h-9 sm:text-sm focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50";
+
+/** What an on-chain action is waiting for: the owner's wallet signature, then the relayed transaction. */
+export type Phase = "wallet" | "chain" | null;
+
+const PHASE_TEXT: Record<Exclude<Phase, null>, string> = {
+  wallet: "Confirm in your wallet…",
+  chain: "Waiting for the chain…",
+};
+
+/** A button's label: a spinner and what it waits for while busy, else the idle label. */
+export function PhaseLabel({ phase, idle }: { phase: Phase; idle: string }) {
+  if (!phase) return <>{idle}</>;
+  return (
+    <span className="inline-flex items-center gap-2" aria-live="polite">
+      <Spinner />
+      {PHASE_TEXT[phase]}
+    </span>
+  );
+}

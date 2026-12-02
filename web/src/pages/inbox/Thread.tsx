@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Spinner } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { useApp } from "../../app/context";
 import type { InboxKnock, KnockThread } from "../../api/types";
@@ -54,6 +55,7 @@ export function ThreadComposer({ knockId, thread, onDone }: { knockId: string; t
   const { api } = useApp();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function run(action: () => Promise<unknown>) {
@@ -81,8 +83,8 @@ export function ThreadComposer({ knockId, thread, onDone }: { knockId: string; t
           onChange={(e) => setText(e.target.value)} placeholder="Answer the sender" />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" disabled={busy || text.trim().length === 0} onClick={() => run(async () => { await api.threadReply(knockId, text); setText(""); })}>
-          Send in thread
+        <Button type="button" disabled={busy || text.trim().length === 0} onClick={() => { setSending(true); void run(async () => { await api.threadReply(knockId, text); setText(""); }).finally(() => setSending(false)); }}>
+          {sending ? <span className="inline-flex items-center gap-2"><Spinner /> Sending…</span> : "Send in thread"}
         </Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => run(() => api.closeThread(knockId))}>Close thread</Button>
         <span className="text-[12px] text-muted-foreground">Open until {closes} · follow-ups need no deposit</span>

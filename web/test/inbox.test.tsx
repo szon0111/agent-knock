@@ -123,6 +123,28 @@ describe("InboxPage", () => {
     expect(screen.queryByText("1× the minimum")).toBeNull();
   });
 
+  test("while junking, the button shows a spinner and what it waits for: the wallet, then the chain", async () => {
+    let releaseSign!: () => void;
+    let releaseChain!: () => void;
+    const { w } = wallet();
+    const slow: Wallet = { ...w, signTypedData: () => new Promise((r) => { releaseSign = () => r("0xsig" as Hex); }) };
+    renderWith(<InboxPage />, {
+      wallet: slow,
+      api: {
+        inbox: async () => inbox(), terms: termsApi,
+        junk: () => new Promise((r) => { releaseChain = () => r({ txHash: "0xabc" } as never); }),
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /junk/i }));
+    expect(await screen.findByText("Confirm in your wallet…")).toBeTruthy();
+    expect(document.querySelector(".animate-spin, [class*='animate-spin']")).not.toBeNull();
+    releaseSign();
+    expect(await screen.findByText("Waiting for the chain…")).toBeTruthy();
+    releaseChain();
+    await waitFor(() => expect(screen.queryByText("Waiting for the chain…")).toBeNull());
+    expect(await screen.findByText(/Marked as junk/)).toBeTruthy();
+  });
+
   test("each knock links to its receipt", async () => {
     renderWith(<InboxPage />, { wallet: wallet().w, api: { inbox: async () => inbox(), terms: termsApi } });
     const link = await screen.findByRole("link", { name: /receipt/i });

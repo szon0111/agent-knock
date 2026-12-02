@@ -6,7 +6,7 @@ import { useApp } from "../../app/context";
 import type { InboxKnock } from "../../api/types";
 import { signJunk, signReply, type Wallet } from "../../sign/flow";
 import { formatToken, formatUnix } from "../../ui/format";
-import { OutcomeText, stateTone, TEXT_AREA, type Outcome } from "../../ui/status";
+import { OutcomeText, PhaseLabel, stateTone, TEXT_AREA, type Outcome, type Phase } from "../../ui/status";
 import { messageOf } from "./errors";
 import { Conversation, ThreadComposer } from "./Thread";
 
@@ -35,23 +35,34 @@ export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: 
   const [text, setText] = useState(k.draft ?? "");
   const [status, setStatus] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<Phase>(null);
+  const [active, setActive] = useState<"reply" | "junk" | null>(null);
 
-  async function run(done: string, action: () => Promise<{ txHash: string }>) {
+  /** Sign with the wallet, then relay; the clicked button shows which wait it is in. */
+  async function run(which: "reply" | "junk", done: string, sign: () => Promise<unknown>, send: (body: never) => Promise<{ txHash: string }>) {
     setStatus(null);
     setBusy(true);
+    setActive(which);
     try {
-      const r = await action();
+      setPhase("wallet");
+      const body = await sign();
+      setPhase("chain");
+      const r = await send(body as never);
       setStatus({ text: done, ok: true, tx: r.txHash, chainId: cfg.paymentChainId });
       onDone();
     } catch (err) {
       setStatus({ text: messageOf(err), ok: false });
     } finally {
       setBusy(false);
+      setPhase(null);
+      setActive(null);
     }
   }
 
-  const reply = () => run("Reply sent. The deposit goes back to the sender.", async () => api.reply(k.knockId, await signReply(wallet, cfg, { knockId: k.knockId, text, owner })));
-  const junk = () => run("Marked as junk. The deposit is yours.", async () => api.junk(k.knockId, await signJunk(wallet, cfg, { knockId: k.knockId, owner })));
+  const reply = () => run("reply", "Reply sent. The deposit goes back to the sender.",
+    () => signReply(wallet, cfg, { knockId: k.knockId, text, owner }), (b) => api.reply(k.knockId, b));
+  const junk = () => run("junk", "Marked as junk. The deposit is yours.",
+    () => signJunk(wallet, cfg, { knockId: k.knockId, owner }), (b) => api.junk(k.knockId, b));
 
   return (
     <li className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
@@ -94,10 +105,10 @@ export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: 
           </label>
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={busy || text.length === 0} onClick={reply}>
-              Reply and refund
+              <PhaseLabel phase={active === "reply" ? phase : null} idle="Reply and refund" />
             </Button>
             <Button type="button" variant="destructive" disabled={busy} onClick={junk}>
-              Junk (keep the deposit)
+              <PhaseLabel phase={active === "junk" ? phase : null} idle="Junk (keep the deposit)" />
             </Button>
           </div>
         </div>

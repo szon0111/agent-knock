@@ -15,18 +15,50 @@ const HSK_BOND_SOURCIFY = "https://repo.sourcify.dev/133/0xB206c96DfbF8Ca2eff1b9
 const LINK = "font-medium text-primary hover:underline";
 const short = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`;
 
-const OUTCOME: Record<string, { label: string; event: string; what: string }> = {
-  replied: { label: "replied, refunded to the sender", event: "Replied", what: "Reply: the deposit goes back to the sender." },
-  expired: { label: "no reply, refunded to the sender", event: "Expired", what: "Deadline: no reply, so the deposit goes back to the sender." },
-  junked: { label: "junk, kept by the owner", event: "Junked", what: "Junk: the owner signs, and the deposit goes to the owner." },
+const OUTCOME: Record<string, { label: string; event: string; title: string; detail: string }> = {
+  replied: { label: "replied, refunded to the sender", event: "Replied", title: "Reply", detail: "The deposit went back to the sender." },
+  expired: { label: "no reply, refunded to the sender", event: "Expired", title: "Deadline", detail: "No reply in time, so the deposit went back to the sender." },
+  junked: { label: "junk, kept by the owner", event: "Junked", title: "Junk", detail: "The owner signed, and the deposit went to the owner." },
 };
+
+/** Label and value pairs, read across. */
+function Facts({ items }: { items: { k: string; v: ReactNode }[] }) {
+  return (
+    <dl className="divide-y divide-border rounded-xl border border-border">
+      {items.map((i) => (
+        <div key={i.k} className="grid gap-1 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4">
+          <dt className="text-[13.5px] text-muted-foreground">{i.k}</dt>
+          <dd className="text-[14.5px] text-foreground">{i.v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Numbered steps: a short title, one line of detail, and an optional transaction on the right. */
+function Steps({ items }: { items: { title: string; detail: string; tx?: ReactNode }[] }) {
+  return (
+    <ol className="divide-y divide-border rounded-xl border border-border">
+      {items.map((i, n) => (
+        <li key={i.title} className="grid grid-cols-[1.75rem_1fr] gap-x-2 px-4 py-3 sm:grid-cols-[1.75rem_1fr_auto] sm:items-baseline">
+          <span className="font-money text-[13px] text-muted-foreground">{n + 1}</span>
+          <div>
+            <p className="font-semibold text-[14.5px] text-foreground">{i.title}</p>
+            <p className="mt-0.5 text-[13.5px] text-muted-foreground leading-snug">{i.detail}</p>
+          </div>
+          {i.tx ? <div className="col-start-2 mt-1 sm:col-start-3 sm:mt-0">{i.tx}</div> : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 /** One row of the overview: a label on the left, the facts on the right. */
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="grid gap-3 border-border border-t py-7 md:grid-cols-[13rem_1fr] md:gap-8">
       <h2 className="font-semibold text-[15px] text-foreground">{label}</h2>
-      <div className="space-y-3 text-[15px] text-foreground/85 leading-relaxed">{children}</div>
+      <div className="space-y-4 text-[15px] text-foreground/85 leading-relaxed">{children}</div>
     </section>
   );
 }
@@ -48,16 +80,21 @@ function NewestKnock({ stats, receipt }: { stats: Stats; receipt: Receipt | unde
   const outcome = o ? receipt?.chain?.find((e) => e.event === o.event) : undefined;
   return (
     <>
-      <p>
-        The newest settled knock: <span className="font-money">{amount}</span>, {o?.label ?? k.state}
-        {k.settleSeconds !== null ? `, settled by HSP in ${Math.floor(k.settleSeconds / 60)} min ${k.settleSeconds % 60} s` : ""}.
+      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="font-money font-semibold text-[22px] text-foreground">{amount}</span>
+        <span className={k.state === "junked" ? "text-status-warn-text" : "text-status-ok-text"}>{o?.label ?? k.state}</span>
+        {k.settleSeconds !== null ? (
+          <span className="text-[13.5px] text-muted-foreground">settled by HSP in {Math.floor(k.settleSeconds / 60)} min {k.settleSeconds % 60} s</span>
+        ) : null}
       </p>
-      <ol className="space-y-1.5">
-        <li>1. Order: HSP quotes the deposit, and the sender's agent checks the deposit address and signs.</li>
-        <li>2. Payment: HSP pays the deposit address{receipt?.attributionVerified ? ", attribution verified" : ""}. <Tx chainId={chainId} hash={receipt?.paymentTx} /></li>
-        <li>3. Delivery: the contract holds the deposit, and only then is the message shown. <Tx chainId={chainId} hash={opened?.txHash} /></li>
-        <li>4. {o?.what ?? "Outcome: not decided yet."} <Tx chainId={chainId} hash={outcome?.txHash} /></li>
-      </ol>
+      <Steps
+        items={[
+          { title: "Order", detail: "HSP quotes the deposit. The sender's agent checks the deposit address and signs." },
+          { title: "Payment", detail: `HSP pays the deposit address${receipt?.attributionVerified ? ", attribution verified" : ""}.`, tx: <Tx chainId={chainId} hash={receipt?.paymentTx} /> },
+          { title: "Delivery", detail: "The contract holds the deposit. Only then is the message shown.", tx: <Tx chainId={chainId} hash={opened?.txHash} /> },
+          { title: o?.title ?? "Outcome", detail: o?.detail ?? "Not decided yet.", tx: <Tx chainId={chainId} hash={outcome?.txHash} /> },
+        ]}
+      />
       <p><a className={LINK} href={`/k/${k.knockId}`}>Open the full receipt</a></p>
     </>
   );
@@ -103,13 +140,19 @@ export function Home() {
 
         <div className="mt-10">
           <Row label="The rule">
-            <p>Each owner sets a deposit in US dollars and a reply window, signed once with a wallet.</p>
-            <p>Reply: the deposit goes back to the sender. No reply by the deadline: it goes back to the sender.</p>
-            <p>Junk: the owner keeps it, and only with the owner's own signature.</p>
-            <p>Each deposit sits in its own address, fixed by the knock's terms. Nobody can change them after payment. The contract has no admin.</p>
+            <Facts
+              items={[
+                { k: "Reply", v: <span className="text-status-ok-text">Refunded to the sender</span> },
+                { k: "No reply by the deadline", v: <span className="text-status-ok-text">Refunded to the sender</span> },
+                { k: "Junk", v: <><span className="text-status-warn-text">Kept by the owner</span> <span className="text-muted-foreground">· only with the owner's own signature</span></> },
+              ]}
+            />
+            <p className="text-[14px] text-muted-foreground">
+              Each owner sets the price in US dollars and a reply window. Each deposit gets its own address, fixed by the knock's terms. The contract has no admin.
+            </p>
           </Row>
 
-          <Row label="One knock, four records">
+          <Row label="The newest knock">
             {s && s.latest.length > 0 ? <NewestKnock stats={s} receipt={receipt.data} /> : (
               <p>No knock has settled yet. Each one will appear here with its HSP payment and its contract records.</p>
             )}
@@ -117,44 +160,61 @@ export function Home() {
 
           {s && s.settled > 0 ? (
             <Row label="So far">
-              <p>
-                {s.settled} {s.settled === 1 ? "knock" : "knocks"} settled through {s.hspMode === "live" ? "live HSP" : "the HSP stand-in"}:{" "}
-                {s.refunded} refunded, {s.forfeited} kept by the owner{s.held ? `, ${s.held} waiting for the owner` : ""}. Every one has a public receipt.
-              </p>
-              <ul className="space-y-1">
+              <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border text-center">
+                {[
+                  { n: s.settled, l: "settled through HSP" },
+                  { n: s.refunded, l: "refunded" },
+                  { n: s.forfeited, l: "kept by the owner" },
+                ].map((c) => (
+                  <div key={c.l} className="px-2 py-3">
+                    <p className="font-money font-semibold text-[22px] text-foreground leading-none">{c.n}</p>
+                    <p className="mt-1.5 text-[12.5px] text-muted-foreground">{c.l}</p>
+                  </div>
+                ))}
+              </div>
+              <ul className="divide-y divide-border rounded-xl border border-border">
                 {s.latest.map((k) => (
-                  <li key={k.knockId}>
-                    <a className="text-primary hover:underline" href={`/k/${k.knockId}`}><span className="font-mono text-[12.5px]">{short(k.knockId)}</span></a>{" "}
-                    <span className="text-muted-foreground">{OUTCOME[k.state]?.label ?? k.state}</span>
+                  <li key={k.knockId} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-[14px]">
+                    <span className={k.state === "junked" ? "text-status-warn-text first-letter:uppercase" : "text-foreground first-letter:uppercase"}>{OUTCOME[k.state]?.label ?? k.state}</span>
+                    <a className="text-primary hover:underline" href={`/k/${k.knockId}`}><span className="font-mono text-[12.5px]">{short(k.knockId)}</span></a>
                   </li>
                 ))}
               </ul>
+              <p className="text-[13.5px] text-muted-foreground">{s.hspMode === "live" ? "All on live HSP." : "On the HSP stand-in."} Every knock has a public receipt.</p>
             </Row>
           ) : null}
 
           <Row label="Who answers">
-            <p>The owner, or the owner's receiving agent. The agent reads each message as untrusted data, with no tools, and returns a fixed answer: reply, junk or ask the owner.</p>
-            <p>Its key can reply and refund. It can never keep a deposit. A fooled agent can refund one knock, never take one.</p>
+            <Facts
+              items={[
+                { k: "The owner", v: "Replies, or marks a knock as junk and keeps the deposit." },
+                { k: "The owner's agent", v: "Reads each message as untrusted data, with no tools. It can reply and refund, never keep a deposit." },
+              ]}
+            />
           </Row>
 
           <Row label="For sending agents">
-            <p>Start from <a className={LINK} href="/knock.md">/knock.md</a>. It lists every check to run before signing: recompute the deposit address from the contract, and refuse a quote that pays anyone else.</p>
-            <p>The same calls are available over HTTP and over MCP at <span className="font-mono text-[13px]">/mcp</span>.</p>
+            <p>Start from <a className={LINK} href="/knock.md">/knock.md</a>. It lists every check to run before signing.</p>
+            <pre className="overflow-x-auto rounded-xl border border-border bg-muted/40 px-4 py-3 font-mono text-[12.5px] text-foreground leading-relaxed">
+{`GET  /knock.md          instructions and checks
+POST /i/<owner>/knocks  start a knock (HTTP)
+POST /mcp               the same tools over MCP`}
+            </pre>
           </Row>
 
           <Row label="Where it runs">
-            <p>
-              Terms: HSK Chain testnet (chain 133), <a className={LINK} href={HSK_BOND_SOURCIFY} target="_blank" rel="noreferrer">verified on Sourcify</a>.
-              Payments: {chainName(cfg.paymentChainId)}, the network that HSP's <span className="font-mono text-[13px]">get_chain_config</span> returns.
-              HSP's USDC on HSK Chain testnet has no public faucet, so deposits sit on Sepolia for now.
-            </p>
-            <p>
-              The payment contract is <a className={LINK} href={SEPOLIA_BOND_SOURCIFY} target="_blank" rel="noreferrer">verified on Sourcify</a>. It is not yet deployed on HSK mainnet. Test tokens only.
-            </p>
+            <Facts
+              items={[
+                { k: "Terms", v: <>HSK Chain testnet (133) · <a className={LINK} href={HSK_BOND_SOURCIFY} target="_blank" rel="noreferrer">verified contract</a></> },
+                { k: "Payments", v: <>{chainName(cfg.paymentChainId)}, from HSP's <span className="font-mono text-[13px]">get_chain_config</span> · <a className={LINK} href={SEPOLIA_BOND_SOURCIFY} target="_blank" rel="noreferrer">verified contract</a></> },
+                { k: "HSK mainnet", v: <span className="text-muted-foreground">Not deployed yet. Test tokens only.</span> },
+              ]}
+            />
+            <p className="text-[14px] text-muted-foreground">HSP's USDC on HSK Chain testnet has no public faucet, so deposits sit on Sepolia for now. Moving them back is a configuration change.</p>
           </Row>
 
           <Row label="What it does not do yet">
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="list-disc space-y-1.5 pl-5 text-[14.5px] marker:text-muted-foreground">
               <li>A reply does not open a thread. A follow-up needs a new deposit.</li>
               <li>Owners must use a normal wallet, not a contract wallet.</li>
               <li>The server sends the sender's signed payment on to HSP.</li>

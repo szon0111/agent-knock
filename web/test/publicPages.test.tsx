@@ -62,8 +62,12 @@ describe("Home overview", () => {
         receipt: async () => receipt(),
       },
     });
-    expect(await screen.findByText(/3 knocks settled through live HSP/i)).toBeTruthy();
-    expect(screen.getByText(/2 refunded, 1 kept by the owner/i)).toBeTruthy();
+    expect(await screen.findByText("settled through HSP")).toBeTruthy();
+    const count = (label: string) => screen.getByText(label, { selector: "p" }).previousSibling?.textContent;
+    expect(count("settled through HSP")).toBe("3");
+    expect(count("refunded")).toBe("2");
+    expect(count("kept by the owner")).toBe("1");
+    expect(screen.getByText(/All on live HSP/i)).toBeTruthy();
     expect(screen.getByText(/settled by HSP in 3 min 30 s/i)).toBeTruthy();
     await screen.findByText(/attribution verified/i);
     const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));

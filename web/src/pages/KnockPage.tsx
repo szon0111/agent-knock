@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { DocCard, DocLabel, Facts, Row } from "@/components/doc";
+import { DocCard, DocHeader, Facts, Row } from "@/components/doc";
 import { LoadingState, Notice, Spinner, StatusPill } from "@/components/portal";
 import { useApp } from "../app/context";
 import type { Receipt, ReceiptChainEvent } from "../api/types";
@@ -54,7 +54,7 @@ function Step({ state, title, tool, time, children }: {
       <span className="relative z-10 mt-0.5 shrink-0 rounded-full bg-card">{icon}</span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <p className={state === "waiting" ? "text-muted-foreground text-[14px]" : "text-foreground text-[14px]"}>{title}</p>
+          <p className={state === "waiting" ? "text-[13.5px] text-muted-foreground" : "text-[13.5px] text-foreground"}>{title}</p>
           {time ? <span className="font-money text-[11.5px] text-muted-foreground">{time}</span> : null}
         </div>
         {tool ? <p className="font-mono text-[11.5px] text-muted-foreground">{tool}</p> : null}
@@ -107,23 +107,21 @@ function ReceiptView({ r }: { r: Receipt }) {
   const live = r.hspMode === "live";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <DocCard>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <DocLabel>Agent Knock · Knock receipt</DocLabel>
-          <StatusPill tone={stateTone(r.state)}>{r.state}</StatusPill>
-        </div>
-        <p className="mt-4 font-money font-semibold text-[32px] text-foreground leading-none sm:text-[40px]">{amountText(r)}</p>
-        <h1 className={`mt-3 text-balance font-semibold text-[18px] sm:text-[20px] ${headline(r).tone}`}>{headline(r).text}</h1>
-        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 text-[13px] sm:grid-cols-4">
-          <div><dt className="text-muted-foreground">Settled by HSP in</dt><dd className="mt-0.5 font-money text-foreground">{settleTime(r) ?? "not yet"}</dd></div>
-          <div><dt className="text-muted-foreground">Attribution</dt><dd className={`mt-0.5 ${r.attributionVerified ? "text-status-ok-text" : "text-foreground"}`}>{r.attributionVerified ? "Attribution verified by HSP" : "not yet"}</dd></div>
-          <div><dt className="text-muted-foreground">Payment network</dt><dd className="mt-0.5 text-foreground">{chainName(r.paymentChainId)}</dd></div>
-          <div><dt className="text-muted-foreground">HSP</dt><dd className="mt-0.5 text-foreground">{live ? "Live" : "Stand-in (not live)"}</dd></div>
-        </dl>
-        <p className="mt-5 break-all font-mono text-[11px] text-muted-foreground">{r.knockId}</p>
+        <DocHeader label="Agent Knock · Knock receipt" aside={<StatusPill tone={stateTone(r.state)}>{r.state}</StatusPill>}>
+          <p className="mt-4 font-money font-semibold text-[30px] text-foreground leading-none md:text-[36px]">{amountText(r)}</p>
+          <h1 className={`mt-3 max-w-3xl text-balance font-semibold text-[17px] md:text-[19px] ${headline(r).tone}`}>{headline(r).text}</h1>
+          <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 text-[13px] sm:grid-cols-4">
+            <div><dt className="text-muted-foreground">Settled by HSP in</dt><dd className="mt-0.5 font-money text-foreground">{settleTime(r) ?? "not yet"}</dd></div>
+            <div><dt className="text-muted-foreground">Attribution</dt><dd className={`mt-0.5 ${r.attributionVerified ? "text-status-ok-text" : "text-foreground"}`}>{r.attributionVerified ? "Attribution verified by HSP" : "not yet"}</dd></div>
+            <div><dt className="text-muted-foreground">Payment network</dt><dd className="mt-0.5 text-foreground">{chainName(r.paymentChainId)}</dd></div>
+            <div><dt className="text-muted-foreground">HSP</dt><dd className="mt-0.5 text-foreground">{live ? "Live" : "Stand-in (not live)"}</dd></div>
+          </dl>
+          <p className="mt-5 break-all font-mono text-[11px] text-muted-foreground">{r.knockId}</p>
+        </DocHeader>
 
-        <div className="mt-8">
+        <div>
           <Row label="Parties">
             <Facts
               items={[

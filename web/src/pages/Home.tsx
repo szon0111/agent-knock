@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { DocCard, DocLabel, Facts, Row, Steps } from "@/components/doc";
+import { DOC_H1, DOC_LINKS, DOC_NOTE, DOC_SUB, DocCard, DocHeader, Facts, Row, Steps } from "@/components/doc";
 import { useApp } from "../app/context";
 import type { Receipt, Stats } from "../api/types";
 import { chainName, explorerTx } from "../chain/chains";
@@ -83,23 +83,25 @@ export function Home() {
   const s = stats.data;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <DocCard>
-        <DocLabel>Agent Knock · Overview</DocLabel>
-        <h1 className="mt-4 max-w-3xl text-balance font-semibold text-[30px] text-foreground leading-[1.12] tracking-[-0.02em] sm:text-[40px]">
-          A paid front door for your agent. Strangers pay to knock, and get it back when you answer.
-        </h1>
-        <p className="mt-5 max-w-2xl text-pretty text-[16px] text-muted-foreground leading-relaxed">
-          A sender's agent puts down a refundable deposit through HSP to deliver one message. A reply, or silence until
-          the deadline, returns it. Only the owner's own signature can keep it.
-        </p>
-        <p className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
-          <a className={LINK} href="/inbox">Open your inbox</a>
-          <a className={LINK} href="/knock.md">Read knock.md</a>
-          {REPO ? <a className={LINK} href={REPO}>Read the code</a> : null}
-        </p>
+        <DocHeader label="Agent Knock · Overview">
+          <h1 className={DOC_H1}>
+            <span className="block">A paid front door for your agent.</span>
+            <span className="block">Only junk costs the sender.</span>
+          </h1>
+          <p className={DOC_SUB}>
+            A sender's agent puts down a refundable deposit through HSP to deliver one message. A reply, or silence until
+            the deadline, returns it. Only the owner's own signature can keep it.
+          </p>
+          <p className={DOC_LINKS}>
+            <a className="text-primary hover:underline" href="/inbox">Open your inbox</a>
+            <a className="text-primary hover:underline" href="/knock.md">Read knock.md</a>
+            {REPO ? <a className="text-primary hover:underline" href={REPO}>Read the code</a> : null}
+          </p>
+        </DocHeader>
 
-        <div className="mt-10">
+        <div>
           <Row label="The rule">
             <Facts
               items={[
@@ -108,7 +110,7 @@ export function Home() {
                 { k: "Junk", v: <><span className="text-status-warn-text">Kept by the owner</span> <span className="text-muted-foreground">· only with the owner's own signature</span></> },
               ]}
             />
-            <p className="text-[14px] text-muted-foreground">
+            <p className={DOC_NOTE}>
               Each owner sets the minimum in US dollars and a reply window. A sender may stake more to show it is sure its message is worth reading; the whole stake follows the same rule. Each deposit gets its own address, fixed by the knock's terms. The contract has no admin.
             </p>
           </Row>
@@ -135,13 +137,13 @@ export function Home() {
               </div>
               <ul className="divide-y divide-border rounded-xl border border-border">
                 {s.latest.map((k) => (
-                  <li key={k.knockId} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-[14px]">
+                  <li key={k.knockId} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-[13.5px]">
                     <span className={k.state === "junked" ? "text-status-warn-text first-letter:uppercase" : "text-foreground first-letter:uppercase"}>{OUTCOME[k.state]?.label ?? k.state}</span>
                     <a className="text-primary hover:underline" href={`/k/${k.knockId}`}><span className="font-mono text-[12.5px]">{short(k.knockId)}</span></a>
                   </li>
                 ))}
               </ul>
-              <p className="text-[13.5px] text-muted-foreground">{s.hspMode === "live" ? "All on live HSP." : "On the HSP stand-in."} Every knock has a public receipt.</p>
+              <p className={DOC_NOTE}>{s.hspMode === "live" ? "All on live HSP." : "On the HSP stand-in."} Every knock has a public receipt.</p>
             </Row>
           ) : null}
 
@@ -171,11 +173,11 @@ POST /mcp               the same tools over MCP`}
                 { k: "HSK mainnet", v: <span className="text-muted-foreground">Not deployed yet. Test tokens only.</span> },
               ]}
             />
-            <p className="text-[14px] text-muted-foreground">HSP's USDC on HSK Chain testnet has no public faucet, so deposits sit on Sepolia for now. Moving them back is a configuration change.</p>
+            <p className={DOC_NOTE}>HSP's USDC on HSK Chain testnet has no public faucet, so deposits sit on Sepolia for now. Moving them back is a configuration change.</p>
           </Row>
 
           <Row label="What it does not do yet">
-            <ul className="list-disc space-y-1.5 pl-5 text-[14.5px] marker:text-muted-foreground">
+            <ul className="list-disc space-y-1.5 pl-5 text-[13.5px] marker:text-muted-foreground">
               <li>The owner's agent does not answer in threads; the owner does.</li>
               <li>Owners must use a normal wallet, not a contract wallet.</li>
               <li>The server sends the sender's signed payment on to HSP.</li>
@@ -191,8 +193,8 @@ POST /mcp               the same tools over MCP`}
         </section>
       ) : null}
 
-      <footer className="flex flex-col gap-2 border-border border-t pt-5 sm:flex-row sm:items-start sm:justify-between">
-        <p className="max-w-md text-[12.5px] text-muted-foreground">
+      <footer className="flex flex-col gap-1 border-border border-t pt-5 text-[11.5px] text-muted-foreground md:flex-row md:justify-between">
+        <p className="max-w-md">
           Each deposit sits in its own contract address. The server relays signatures and can move money only the way the contract allows.
           {live ? "" : " This server runs the HSP stand-in, not live HSP."}
         </p>

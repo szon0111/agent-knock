@@ -115,7 +115,7 @@ function Layout() {
   const { cfg } = useApp();
   return (
     <div className="flex min-h-svh bg-muted">
-      <aside className="sticky top-0 hidden h-svh w-[236px] shrink-0 border-border border-r bg-card px-3.5 py-5 md:block">
+      <aside className="sticky top-0 hidden h-svh w-[248px] shrink-0 border-border border-r bg-card px-3.5 py-5 md:block">
         <Brand />
         <nav className="mt-7 flex flex-col gap-0.5">
           <NavLinks />
@@ -136,7 +136,7 @@ function Layout() {
             </a>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-5xl space-y-5 px-3 pt-5 pb-28 sm:px-4 md:px-8 md:py-8">
+        <main className="mx-auto w-full max-w-6xl space-y-5 px-3 pt-5 pb-28 sm:px-4 md:px-8 md:pt-8 md:pb-10">
           <StandinBanner cfg={cfg} />
           <Outlet />
         </main>

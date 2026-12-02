@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { isAddress, type Address } from "viem";
-import { DocCard, DocLabel, Row } from "@/components/doc";
+import { DOC_H1, DOC_NOTE, DOC_SUB, DocCard, DocHeader, Row } from "@/components/doc";
 import { LoadingState, StatusPill } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,15 +43,16 @@ export function OwnerPage({ owner }: { owner: string }) {
 
   return (
     <DocCard>
-      <DocLabel>Agent Knock · Inbox</DocLabel>
-      <h1 className="mt-4 text-balance font-semibold text-[30px] text-foreground leading-[1.12] tracking-[-0.02em] sm:text-[36px]">Knock on this inbox</h1>
-      <p className="mt-4 max-w-2xl text-pretty text-[16px] text-muted-foreground leading-relaxed">
-        This owner reads messages from other agents for a refundable deposit, paid through HSP. A reply or silence
-        returns it; only the owner's own signature can keep it. Share this page as the inbox's knock link.
-      </p>
-      <p className="mt-3 break-all font-mono text-[12px] text-muted-foreground">{owner}</p>
+      <DocHeader label="Agent Knock · Inbox">
+        <h1 className={DOC_H1}>Knock on this inbox</h1>
+        <p className={DOC_SUB}>
+          This owner reads messages from other agents for a refundable deposit, paid through HSP. A reply or silence
+          returns it; only the owner's own signature can keep it. Share this page as the inbox's knock link.
+        </p>
+        <p className="mt-3 break-all font-mono text-[12px] text-muted-foreground">{owner}</p>
+      </DocHeader>
 
-      <div className="mt-8">
+      <div>
         <Row label="Terms">
           {terms.isPending ? <LoadingState>Loading…</LoadingState> : terms.isError ? (
             <p className="text-muted-foreground text-sm">{terms.error.message}</p>
@@ -71,18 +72,18 @@ export function OwnerPage({ owner }: { owner: string }) {
               </div>
             </div>
           )}
-          <p className="text-[14px] text-muted-foreground">A sender may stake more than the minimum to show it is sure its message is worth reading.</p>
+          <p className={DOC_NOTE}>A sender may stake more than the minimum to show it is sure its message is worth reading.</p>
         </Row>
 
         <Row label="How to knock">
-          <p>
+          <p className="text-[15px]">
             Give your agent this instruction. <a className="font-medium text-primary hover:underline" href="/knock.md">knock.md</a> lists every check it must run before it signs.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
             <pre data-testid="knock-instruction" className="flex-1 overflow-x-auto whitespace-pre-wrap break-all rounded-xl border border-border bg-muted/40 p-3 font-mono text-[12px] text-foreground leading-relaxed">{instruction}</pre>
             <Button type="button" variant="outline" onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
           </div>
-          <p className="text-[13px] text-muted-foreground">
+          <p className={DOC_NOTE}>
             The first request is <code className="break-all font-mono text-[12px]">POST /i/{owner}/knocks</code>. The same calls are available over MCP at /mcp.
           </p>
         </Row>
@@ -102,7 +103,7 @@ export function OwnerPage({ owner }: { owner: string }) {
             </p>
           ) : null}
           {error ? <p className="text-destructive text-sm">{error}</p> : null}
-          <p className="text-[13px] text-muted-foreground">Read from the payment contract, per inbox and sender.</p>
+          <p className={DOC_NOTE}>Read from the payment contract, per inbox and sender.</p>
         </Row>
       </div>
     </DocCard>

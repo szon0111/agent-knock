@@ -973,7 +973,7 @@ Senders can use HTTP or the MCP server at `/mcp`. See [`knock.md`](https://agent
 - **HSP paid on:** TODO (step 11): the network that `get_chain_config` returned.
 - **HSK mainnet (chain 177) holds owners' terms only, never live deposits.** Address: TODO (step 11), verified on the explorer.
 - **Payment network:** KnockBond TODO (step 11), verified on the explorer.
-- **HSK testnet (chain 133), development deployment:** KnockBond `0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b`, deploy transaction `0x2a7686b9a6fbe5b7d671eb45c9ceb466bb1401ca9f38c7b2ac2ec53f879d25d9`, source commit `c00eca8de8c4a159b0d56d21bbef335a5c4369ef`.
+- **HSK testnet (chain 133), development deployment:** KnockBond `0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b`, deploy transaction `0x2a7686b9a6fbe5b7d671eb45c9ceb466bb1401ca9f38c7b2ac2ec53f879d25d9`, source commit `adacf84a1f5f5561f6170e43d1ba2db7007cc8c1`.
 
 ## End-to-end run
 

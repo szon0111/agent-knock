@@ -7,7 +7,7 @@ export const KNOWN_RPC: Record<number, string> = {
   177: "https://mainnet.hsk.xyz",
 };
 
-const NAMES: Record<number, string> = { 133: "HSK Testnet", 177: "HSK Mainnet" };
+const NAMES: Record<number, string> = { 133: "HSK Testnet", 177: "HSK Mainnet", 11155111: "Sepolia" };
 
 export function chainsFromConfig(cfg: ApiConfig): { chains: Chain[]; missing: number[] } {
   const chains: Chain[] = [];

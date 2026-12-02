@@ -33,6 +33,12 @@ describe("chainsFromConfig", () => {
     expect(chains[1]!.rpcUrls.default.http[0]).toBe("https://rpc.example");
   });
 
+  test("Sepolia (HSP's payment network since 2026-12-02) is named and pays gas in ETH", () => {
+    const { chains } = chainsFromConfig({ ...base, paymentChainId: 11155111, paymentRpcUrl: "https://rpc.example" });
+    expect(chains[1]!.name).toBe("Sepolia");
+    expect(chains[1]!.nativeCurrency.symbol).toBe("ETH");
+  });
+
   test("a config without chains gives no chains", () => {
     expect(chainsFromConfig({ ...base, termsChainId: null, paymentChainId: null }).chains).toEqual([]);
   });

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { DocCard, DocLabel, Facts, Row, Steps } from "@/components/doc";
 import { useApp } from "../app/context";
 import type { Receipt, Stats } from "../api/types";
 import { chainName, explorerTx } from "../chain/chains";
@@ -21,47 +21,8 @@ const OUTCOME: Record<string, { label: string; event: string; title: string; det
   junked: { label: "junk, kept by the owner", event: "Junked", title: "Junk", detail: "The owner signed, and the deposit went to the owner." },
 };
 
-/** Label and value pairs, read across. */
-function Facts({ items }: { items: { k: string; v: ReactNode }[] }) {
-  return (
-    <dl className="divide-y divide-border rounded-xl border border-border">
-      {items.map((i) => (
-        <div key={i.k} className="grid gap-1 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4">
-          <dt className="text-[13.5px] text-muted-foreground">{i.k}</dt>
-          <dd className="text-[14.5px] text-foreground">{i.v}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
-/** Numbered steps: a short title, one line of detail, and an optional transaction on the right. */
-function Steps({ items }: { items: { title: string; detail: string; tx?: ReactNode }[] }) {
-  return (
-    <ol className="divide-y divide-border rounded-xl border border-border">
-      {items.map((i, n) => (
-        <li key={i.title} className="grid grid-cols-[1.75rem_1fr] gap-x-2 px-4 py-3 sm:grid-cols-[1.75rem_1fr_auto] sm:items-baseline">
-          <span className="font-money text-[13px] text-muted-foreground">{n + 1}</span>
-          <div>
-            <p className="font-semibold text-[14.5px] text-foreground">{i.title}</p>
-            <p className="mt-0.5 text-[13.5px] text-muted-foreground leading-snug">{i.detail}</p>
-          </div>
-          {i.tx ? <div className="col-start-2 mt-1 sm:col-start-3 sm:mt-0">{i.tx}</div> : null}
-        </li>
-      ))}
-    </ol>
-  );
-}
 
-/** One row of the overview: a label on the left, the facts on the right. */
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <section className="grid gap-3 border-border border-t py-7 md:grid-cols-[13rem_1fr] md:gap-8">
-      <h2 className="font-semibold text-[15px] text-foreground">{label}</h2>
-      <div className="space-y-4 text-[15px] text-foreground/85 leading-relaxed">{children}</div>
-    </section>
-  );
-}
 
 function Tx({ chainId, hash }: { chainId: number | null; hash: string | undefined | null }) {
   if (!hash) return null;
@@ -123,12 +84,12 @@ export function Home() {
 
   return (
     <div className="space-y-6">
-      <article className="rounded-2xl border border-border bg-card px-5 py-8 sm:px-10 sm:py-10">
-        <p className="font-semibold text-[11px] text-muted-foreground uppercase tracking-[1.2px]">Agent Knock · Overview</p>
-        <h1 className="mt-4 max-w-3xl font-semibold text-[32px] text-foreground leading-[1.12] tracking-[-0.02em] sm:text-[40px]">
+      <DocCard>
+        <DocLabel>Agent Knock · Overview</DocLabel>
+        <h1 className="mt-4 max-w-3xl text-balance font-semibold text-[30px] text-foreground leading-[1.12] tracking-[-0.02em] sm:text-[40px]">
           A paid front door for your agent. Strangers pay to knock, and get it back when you answer.
         </h1>
-        <p className="mt-5 max-w-2xl text-[16px] text-muted-foreground leading-relaxed">
+        <p className="mt-5 max-w-2xl text-pretty text-[16px] text-muted-foreground leading-relaxed">
           A sender's agent puts down a refundable deposit through HSP to deliver one message. A reply, or silence until
           the deadline, returns it. Only the owner's own signature can keep it.
         </p>
@@ -222,7 +183,7 @@ POST /mcp               the same tools over MCP`}
             </ul>
           </Row>
         </div>
-      </article>
+      </DocCard>
 
       {VIDEO_URL ? (
         <section className="overflow-hidden rounded-2xl border border-border bg-card">

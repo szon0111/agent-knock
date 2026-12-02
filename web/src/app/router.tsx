@@ -117,8 +117,7 @@ function Layout() {
     <div className="flex min-h-svh bg-muted">
       <aside className="sticky top-0 hidden h-svh w-[236px] shrink-0 border-border border-r bg-card px-3.5 py-5 md:block">
         <Brand />
-        <nav className="mt-6 flex flex-col gap-0.5">
-          <div className="mb-1.5 px-2.5 font-semibold text-[10px] text-muted-foreground uppercase tracking-[1px]">Agent Knock</div>
+        <nav className="mt-7 flex flex-col gap-0.5">
           <NavLinks />
         </nav>
         <SidebarAbout />

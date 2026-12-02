@@ -135,3 +135,48 @@ export interface JunkBody {
 export interface RelayResponse {
   txHash: Hex;
 }
+
+/** GET /api/receipts/:id: the knock receipt. The fields after `hsp` and `chain` appear only with the knock token. */
+export interface ReceiptHspStep {
+  tool: string;
+  at: string;
+  ok: boolean;
+  status: string | null;
+}
+
+export interface ReceiptChainEvent {
+  event: string;
+  txHash: Hex;
+  blockNumber: string;
+}
+
+export interface Receipt {
+  knockId: Hex;
+  state: KnockState;
+  final: boolean;
+  hspMode: HspMode;
+  owner: Address;
+  payer: Address;
+  depositAddress: Address;
+  token: Address;
+  decimals: number | null;
+  symbol: string | null;
+  amount: string;
+  tokenTotalRaw: string | null;
+  createdAt: string;
+  deliveredAt: string | null;
+  replyBy: string | null;
+  hspStatus: string | null;
+  paymentTx: Hex | null;
+  attributionVerified: boolean | null;
+  paymentChainId: number | null;
+  paymentContract: Address | null;
+  termsChainId: number | null;
+  termsTx: Hex | null;
+  hsp: ReceiptHspStep[];
+  /** null when the payment chain could not be read: links are left out, never guessed. */
+  chain: ReceiptChainEvent[] | null;
+  statusReason?: string | null;
+  replyText?: string | null;
+  repliedBy?: string | null;
+}

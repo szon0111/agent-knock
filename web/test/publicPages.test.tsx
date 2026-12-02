@@ -19,29 +19,93 @@ describe("Home", () => {
   });
 });
 
-describe("KnockPage", () => {
-  test("shows the public state, and the reply as plain text when the token is given", async () => {
+const TX_PAY = "0x545c7a5e24d7a7f326503d5cd2e31379f0de81dc9d49d9018619e58ef3904e90";
+const TX_OPEN = "0xc462dc644110d5f3a5228a6de1b3a64064a3f59b9a26ca14bd89d852e6da5029";
+const TX_EXP = "0xb4e5169d5a57a64f64f3ba5835831a42921f7b2f8f79c44951f98e168e43b197";
+const t0 = Date.parse("2026-12-02T12:40:25Z");
+const at = (s: number) => new Date(t0 + s * 1000).toISOString();
+function receipt(over: Record<string, unknown> = {}) {
+  return {
+    knockId: "0xk1", state: "expired", final: true, hspMode: "live", owner: OWNER, payer: PAYER,
+    depositAddress: "0x00000000000000000000000000000000000000e5", token: "0x00000000000000000000000000000000000000f6",
+    decimals: 6, symbol: "USDC", amount: "1000201", tokenTotalRaw: "1000201", createdAt: at(0), deliveredAt: at(218),
+    replyBy: "1796215728", hspStatus: "payment-safe", paymentTx: TX_PAY, attributionVerified: true,
+    paymentChainId: 11155111, paymentContract: "0x6885c872a716fc0e78821b48985ab895b2ac0b6c", termsChainId: 133, termsTx: null,
+    hsp: [
+      { tool: "create_order", at: at(1), ok: true, status: null },
+      { tool: "get_order", at: at(1), ok: true, status: null },
+      { tool: "prepare_payment", at: at(2), ok: true, status: null },
+      { tool: "finalize_payment", at: at(5), ok: true, status: null },
+      { tool: "submit_payment", at: at(6), ok: true, status: "payment-submitted" },
+      { tool: "query_payment", at: at(20), ok: true, status: "payment-included" },
+      { tool: "query_payment", at: at(215), ok: true, status: "payment-safe" },
+    ],
+    chain: [
+      { event: "Opened", txHash: TX_OPEN, blockNumber: "12256775" },
+      { event: "Expired", txHash: TX_EXP, blockNumber: "12256801" },
+    ],
+    ...over,
+  } as never;
+}
+
+describe("KnockPage (the knock receipt)", () => {
+  test("shows HSP's steps, the payment, attribution and each transaction with an explorer link", async () => {
+    renderWith(<KnockPage id="0xk1" />, { api: { receipt: async () => receipt() } });
+    expect(await screen.findByText("create_order")).toBeTruthy();
+    for (const tool of ["get_order", "prepare_payment", "finalize_payment", "submit_payment"]) expect(screen.getByText(tool)).toBeTruthy();
+    expect(screen.getByText("payment-safe")).toBeTruthy();
+    expect(screen.getByText(/attribution verified/i)).toBeTruthy();
+    expect(screen.getByText("1.000201 USDC")).toBeTruthy();
+    const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain(`https://sepolia.etherscan.io/tx/${TX_PAY}`);
+    expect(hrefs).toContain(`https://sepolia.etherscan.io/tx/${TX_OPEN}`);
+    expect(hrefs).toContain(`https://sepolia.etherscan.io/tx/${TX_EXP}`);
+    expect(screen.getByText(/refunded to the sender/i)).toBeTruthy();
+  });
+
+  test("a junked knock says the deposit went to the owner", async () => {
+    renderWith(<KnockPage id="0xk1" />, {
+      api: { receipt: async () => receipt({ state: "junked", chain: [{ event: "Opened", txHash: TX_OPEN, blockNumber: "1" }, { event: "Junked", txHash: TX_EXP, blockNumber: "2" }] }) },
+    });
+    expect(await screen.findByText(/kept by the owner/i)).toBeTruthy();
+  });
+
+  test("a knock still settling shows what it waits for, and no outcome yet", async () => {
+    renderWith(<KnockPage id="0xk1" />, {
+      api: { receipt: async () => receipt({ state: "submitted", final: false, hspStatus: "payment-included", paymentTx: null, attributionVerified: null, chain: [], hsp: (receipt() as any).hsp.slice(0, 6) }) },
+    });
+    expect(await screen.findByText(/waiting for payment-safe/i)).toBeTruthy();
+    expect(screen.queryByText(/refunded to the sender/i)).toBeNull();
+  });
+
+  test("with the token: the token is sent, and the reply shows as plain text", async () => {
     let tokenSeen: string | undefined;
     renderWith(<KnockPage id="0xk1" token="tok" />, {
       api: {
-        knock: async (_id: string, token?: string) => {
+        receipt: async (_id: string, token?: string) => {
           tokenSeen = token;
-          return {
-            knockId: "0xk1", state: "replied", owner: OWNER, depositAddress: PAYER, replyBy: "0",
-            hspStatus: "payment-safe", hspMode: "live", replyText: "<b>thanks</b>\nbye", repliedBy: "owner",
-          } as never;
+          return receipt({ state: "replied", replyText: "<b>thanks</b>\nbye", repliedBy: "agent",
+            chain: [{ event: "Opened", txHash: TX_OPEN, blockNumber: "1" }, { event: "Replied", txHash: TX_EXP, blockNumber: "2" }] });
         },
       },
     });
-    expect(await screen.findByText("replied")).toBeTruthy();
+    expect(await screen.findByTestId("reply-text")).toBeTruthy();
     expect(tokenSeen).toBe("tok");
     expect(screen.getByTestId("reply-text").textContent).toBe("<b>thanks</b>\nbye");
     expect(document.querySelector("b")).toBeNull();
   });
 
+  test("when the chain could not be read, no transaction link is guessed", async () => {
+    renderWith(<KnockPage id="0xk1" />, { api: { receipt: async () => receipt({ chain: null }) } });
+    expect(await screen.findByText("create_order")).toBeTruthy();
+    const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).not.toContain(`https://sepolia.etherscan.io/tx/${TX_OPEN}`);
+    expect(screen.getByText(/could not read the payment chain/i)).toBeTruthy();
+  });
+
   test("an unknown knock shows the server's message", async () => {
     renderWith(<KnockPage id="0xnope" />, {
-      api: { knock: async () => { const { ApiError } = await import("../src/api/client"); throw new ApiError(404, "not_found", "No such knock."); } },
+      api: { receipt: async () => { const { ApiError } = await import("../src/api/client"); throw new ApiError(404, "not_found", "No such knock."); } },
     });
     expect(await screen.findByText("No such knock.")).toBeTruthy();
   });

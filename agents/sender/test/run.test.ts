@@ -242,3 +242,17 @@ test("OnChainReader: a token without authorizationState gives null; an RPC failu
   expect(await reader.authorizationUsed(fx.token, payer.address, `0x${"33".repeat(32)}`)).toBeNull();
   await expect(deadRpc().authorizationUsed(fx.token, payer.address, `0x${"33".repeat(32)}`)).rejects.toThrow();
 });
+
+test("after submit, the receipt link is logged once, before the wait for the outcome", async () => {
+  const client = new FakeClient(validResponse(fx));
+  const lines: string[] = [];
+  await runKnock({
+    client, chain: reader, account: payer, pinned: { contract: fx.bond, chainId: 31337, token: fx.token }, owner: owner.address,
+    message: MESSAGE, prompt: async () => true, log: (l) => lines.push(`${l} @${client.calls.length}`), pollMs: 1,
+    receiptUrl: (id, token) => `https://srv.example/k/${id}#t=${token}`,
+  });
+  const receipt = lines.filter((l) => l.startsWith("receipt: "));
+  expect(receipt.length).toBe(1);
+  expect(receipt[0]).toContain(`https://srv.example/k/${validResponse(fx).knockId}#t=tok`);
+  expect(receipt[0]).toEndWith(`@${client.calls.indexOf("submit") + 1}`); // logged right after submit, before status
+});

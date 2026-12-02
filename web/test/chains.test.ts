@@ -55,3 +55,14 @@ describe("readRecord", () => {
     expect(r).toEqual({ replied: 2n, junked: 1n, expired: 1n });
   });
 });
+
+describe("explorerTx", () => {
+  test("links Sepolia, HSK testnet and mainnet transactions, and nothing else", async () => {
+    const { explorerTx } = await import("../src/chain/chains");
+    expect(explorerTx(11155111, "0xabc")).toBe("https://sepolia.etherscan.io/tx/0xabc");
+    expect(explorerTx(133, "0xabc")).toBe("https://testnet-explorer.hskchain.net/tx/0xabc");
+    expect(explorerTx(177, "0xabc")).toBe("https://hsk.blockscout.com/tx/0xabc");
+    expect(explorerTx(31337, "0xabc")).toBeNull();
+    expect(explorerTx(133, null)).toBeNull();
+  });
+});

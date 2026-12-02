@@ -18,7 +18,7 @@ export function InboxPage() {
   const qc = useQueryClient();
   const [status, setStatus] = useState<string | null>(null);
   const [, setTick] = useState(0);
-  const inbox = useQuery({ queryKey: ["inbox"], queryFn: () => api.inbox(), enabled: cfg.ready && wallet !== null });
+  const inbox = useQuery({ queryKey: ["inbox"], queryFn: () => api.inbox(), enabled: cfg.ready && wallet !== null, refetchInterval: 5000 });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["inbox"] });
 
   if (!cfg.ready) return <NotReady cfg={cfg} />;

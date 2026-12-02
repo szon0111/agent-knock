@@ -78,6 +78,12 @@ describe("InboxPage", () => {
     expect(document.querySelector("script")).toBeNull();
   });
 
+  test("each knock links to its receipt", async () => {
+    renderWith(<InboxPage />, { wallet: wallet().w, api: { inbox: async () => inbox(), terms: termsApi } });
+    const link = await screen.findByRole("link", { name: /receipt/i });
+    expect(link.getAttribute("href")).toBe(`/k/${KID}`);
+  });
+
   test("the reply is sent untrimmed, after switching to the payment chain", async () => {
     const { w, log } = wallet({ chainId: 177 });
     const sent: unknown[] = [];

@@ -1,4 +1,4 @@
-import { Ban, Bot, Reply } from "lucide-react";
+import { Ban, Bot, ReceiptText, Reply } from "lucide-react";
 import { useState } from "react";
 import type { Address } from "viem";
 import { MICRO_LABEL, StatusPill } from "@/components/portal";
@@ -48,6 +48,9 @@ export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: 
         <div className="flex flex-col items-end gap-1">
           <StatusPill tone={stateTone(k.state)}>{k.state}</StatusPill>
           <span className="font-money text-[11.5px] text-muted-foreground">reply by {formatUnix(k.replyBy)}</span>
+          <a href={`/k/${k.knockId}`} className="inline-flex items-center gap-1 text-[11.5px] text-primary hover:underline">
+            <ReceiptText aria-hidden className="size-3.5" /> Receipt
+          </a>
         </div>
       </div>
       {k.summary ? <p className="font-semibold text-foreground">{k.summary}</p> : null}

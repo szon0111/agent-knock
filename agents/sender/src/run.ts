@@ -25,7 +25,9 @@ export interface RunOptions {
   sleep?: (ms: number) => Promise<void>;
   /** After a requote, how long to wait for the previous authorization to lapse. Default 15 minutes. */
   prevAuthTimeoutMs?: number;
-  /** Authorization bounds in seconds (defaults 60 and 600); see checks.ts. */
+  /** The knock receipt page, logged once after submit so the sender can watch the settlement. */
+  receiptUrl?: (knockId: Hex, knockToken: string) => string;
+  /** Authorization bounds in seconds (defaults 3360 and 3660); see checks.ts. */
   maxAuthPastQuoteS?: number;
   maxAuthLifetimeS?: number;
 }
@@ -119,6 +121,7 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
     }
   }
 
+  if (o.receiptUrl) log(`receipt: ${o.receiptUrl(knockId, token)}`);
   let status = await o.client.status(knockId, token);
   for (let i = 0; i < (o.maxPolls ?? 60) && status.state === "submitted"; i++) {
     await Bun.sleep(o.pollMs ?? 5_000);

@@ -24,14 +24,24 @@ Senders can use HTTP or the MCP server at `/mcp`. See [`knock.md`](https://agent
 
 ## Networks and contracts
 
-- **HSP paid on:** TODO (step 11): the network that `get_chain_config` returned.
+- **HSP paid on: Ethereum Sepolia (chain 11155111), with Circle's USDC.** HSP's `get_chain_config` lists five test networks (Sepolia, HSK testnet 133, BSC testnet, Base Sepolia, Arbitrum Sepolia). It also lists USDC on HSK testnet 133, but only HashKey's minters can mint that token and no faucet gives it out, so the live test pays with Sepolia USDC. Owners' terms stay on HSK Chain. Switching the payment network back to chain 133 is a configuration change (`HSP_CHAIN_ID` and the three `PAYMENT_*` values in `fly.toml`); the chain 133 KnockBond is already deployed.
+- **Pins for senders (`knock.md` tells agents to take these from here):**
+  - Payment network: chain ID `11155111`, KnockBond `0x6885c872a716fc0e78821b48985ab895b2ac0b6c`, token USDC `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` (6 decimals, EIP-3009), a public RPC such as `https://ethereum-sepolia-rpc.publicnode.com`.
+  - Terms network: chain ID `133`, KnockBond `0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b`, RPC `https://testnet.hsk.xyz`.
+- **Payment network deployment (Sepolia):** KnockBond `0x6885c872a716fc0e78821b48985ab895b2ac0b6c`, deploy transaction `0xa01daf91f06d9d4b77e307c75aca43cbde6e312db49da7040dc89c2ce597b649` (block 12256655), source commit `f4f72d3477f9eadd9df928aad29302b27dd3aff7`. Source verified on Sourcify with an exact match: [repo.sourcify.dev/11155111/0x6885C872a716FC0e78821B48985AB895B2AC0B6C](https://repo.sourcify.dev/11155111/0x6885C872a716FC0e78821B48985AB895B2AC0B6C).
 - **HSK mainnet (chain 177) holds owners' terms only, never live deposits.** Address: TODO (step 11), verified on the explorer.
-- **Payment network:** KnockBond TODO (step 11), verified on the explorer.
 - **HSK testnet (chain 133), development deployment:** KnockBond `0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b`, deploy transaction `0x2a7686b9a6fbe5b7d671eb45c9ceb466bb1401ca9f38c7b2ac2ec53f879d25d9`, source commit `246b71240820b9d01098714db7674298f3e164e3`. Source verified on Sourcify with an exact match (2026-11-30): [repo.sourcify.dev/133/0xB206c96DfbF8Ca2eff1b9aC330c4d076b55f190b](https://repo.sourcify.dev/133/0xB206c96DfbF8Ca2eff1b9aC330c4d076b55f190b). The chain 133 explorer is Blockscout at [testnet-explorer.hskchain.net](https://testnet-explorer.hskchain.net/address/0xB206c96DfbF8Ca2eff1b9aC330c4d076b55f190b); it does not show the contract as verified yet, because its API gateway refuses requests above about 64 KB (HTTP 413) and the source input is about 140 KB. The commands are in `docs/runbooks/step-5-live-hsp.md`, "Contract verification".
 
 ## End-to-end run
 
-TODO (step 11): one line per outcome (agent reply, junk forfeit, owner reply, expiry) with its transaction hash and `attribution_verified`.
+Live HSP, Sepolia USDC. Each knock has a public receipt at `https://agent-knock.fly.dev/k/<knockId>`.
+
+| Outcome | Knock | HSP payment | Outcome transaction | `attribution_verified` |
+| --- | --- | --- | --- | --- |
+| Expiry (silence refunds the sender), 2026-12-02 | [`0x4ccd701f…dc33`](https://agent-knock.fly.dev/k/0x4ccd701fc638b5ce4702750cc72cea1cf967be407404b0e3c78778775e67dc33) | [`0x545c7a5e…4e90`](https://sepolia.etherscan.io/tx/0x545c7a5e24d7a7f326503d5cd2e31379f0de81dc9d49d9018619e58ef3904e90) | `Expired` [`0xb4e5169d…b197`](https://sepolia.etherscan.io/tx/0xb4e5169d5a57a64f64f3ba5835831a42921f7b2f8f79c44951f98e168e43b197) | true |
+| Agent reply | TODO | TODO | TODO | TODO |
+| Junk forfeit | TODO | TODO | TODO | TODO |
+| Owner reply | TODO | TODO | TODO | TODO |
 
 `knock.md` check with a fresh agent: **passed on 2026-11-30** against a local stand-in (chain 31337). A Claude agent with no other context followed only `/knock.md`, recomputed the knock ID and deposit address on the pinned KnockBond, ran every listed check, asked before signing and before submitting, and its knock `0x7ad534a2…c88caddd` reached `held`. In stand-in mode the deposit is minted by the stand-in, not pulled from the payer with the signed authorization; with live HSP, HSP executes the authorization.
 

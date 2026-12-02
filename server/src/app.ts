@@ -4,6 +4,7 @@ import { ApiError } from "./errors";
 import { outboundIp, type Fetcher } from "./ip";
 import { renderKnockMd } from "./knockmd";
 import { mountSenderMcp } from "./mcp/sender";
+import { ReceiptService } from "./knocks/receipt";
 import { mountKnockRoutes } from "./routes/knocks";
 import { mountOwnerRoutes } from "./routes/owners";
 import type { Runtime } from "./runtime";
@@ -74,6 +75,11 @@ export function createApp(
   app.use("/i/*", requireReady);
   app.use("/knocks/*", requireReady);
   app.use("/mcp", requireReady);
+  if (rt) {
+    // The knock receipt reads only the database and the payment chain, so it answers when HSP is not ready.
+    const receipts = new ReceiptService(rt);
+    app.get("/api/receipts/:id", async (c) => c.json(await receipts.get(c.req.param("id"), c.req.header("authorization"))));
+  }
   if (rt) {
     const knockService = mountKnockRoutes(app, rt);
     mountSenderMcp(app, knockService);

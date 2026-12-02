@@ -1,5 +1,5 @@
 import {
-  createPublicClient, createWalletClient, defineChain, erc20Abi, getAddress, http, parseEventLogs,
+  createPublicClient, createWalletClient, decodeEventLog, defineChain, erc20Abi, getAddress, http, numberToHex, parseEventLogs,
   type Abi, type Account, type Address, type Hex, type PublicClient, type TransactionReceipt, type WalletClient,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -163,6 +163,28 @@ export class PaymentChain {
       address: this.contract, abi: knockBondAbi, eventName: "Replied", args: { knockId: id }, fromBlock: this.fromBlock,
     });
     return logs[0]?.args ?? null;
+  }
+
+  /**
+   * Every KnockBond event whose first indexed argument is this knock ID (Opened, Replied, Junked,
+   * Expired, Rescued, RefundedShort), oldest first, with the transaction hash. For the knock receipt.
+   */
+  async knockLogs(id: Hex): Promise<{ event: string; txHash: Hex; blockNumber: bigint }[]> {
+    const raw = (await this.pub.request({
+      method: "eth_getLogs",
+      params: [{ address: this.contract, fromBlock: numberToHex(this.fromBlock), toBlock: "latest", topics: [null, id] }],
+    } as never)) as { topics: [Hex, ...Hex[]]; data: Hex; transactionHash: Hex; blockNumber: Hex; logIndex: Hex }[];
+    const out: { event: string; txHash: Hex; blockNumber: bigint; logIndex: number }[] = [];
+    for (const l of raw) {
+      try {
+        const d = decodeEventLog({ abi: knockBondAbi, topics: l.topics, data: l.data });
+        out.push({ event: d.eventName, txHash: l.transactionHash, blockNumber: BigInt(l.blockNumber), logIndex: Number(l.logIndex) });
+      } catch {
+        // not a KnockBond event with this layout: skip it
+      }
+    }
+    out.sort((a, b) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : a.blockNumber < b.blockNumber ? -1 : 1));
+    return out.map(({ event, txHash, blockNumber }) => ({ event, txHash, blockNumber }));
   }
 
   /** The Expired event for a knock, if any, from the same start block. */

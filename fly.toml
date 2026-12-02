@@ -4,24 +4,23 @@ primary_region = "nrt"
 [env]
   HSP_MODE = "live"
   HSP_MERCHANT_NAME = "onchaintom"
-  # get_chain_config lists five testnets (2026-12-01). Pay with USDC (EIP-3009) on HSK testnet 133,
-  # where KnockBond is deployed: 0x8FE3cB719Ee4410E236Cd6b72ab1fCDC06eF53c6, 6 decimals.
-  HSP_CHAIN_ID = "133"
+  # get_chain_config lists five testnets (2026-12-01). Pay with Circle's USDC (EIP-3009) on Sepolia:
+  # 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238, 6 decimals. Chain 133 USDC has no faucet (2026-12-02).
+  HSP_CHAIN_ID = "11155111"
   HSP_TOKEN_SYMBOL = "USDC"
-  # Deploy block of KnockBond 0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b on HSK testnet 133
+  # Deploy block of KnockBond 0x6885c872a716fc0e78821b48985ab895b2ac0b6c on Sepolia
   # (shared/deployments.json). Change it with PAYMENT_CONTRACT if HSP pays on another chain.
-  PAYMENT_FROM_BLOCK = "36421769"
+  PAYMENT_FROM_BLOCK = "12256655"
   PUBLIC_ORIGIN = "https://agent-knock.fly.dev"
   PUBLIC_TERMS_RPC_URL = "https://testnet.hsk.xyz"
   # Terms live on HSK testnet 133 until mainnet (spec D7).
   TERMS_CHAIN_ID = "133"
   TERMS_RPC_URL = "https://testnet.hsk.xyz"
   TERMS_CONTRACT = "0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b"
-  # The payment chain, assuming HSP pays on 133. If get_chain_config names another chain, the server reports
-  # payment_chain_mismatch and the runbook (docs/runbooks/step-5-live-hsp.md, step 6) replaces these three.
-  PAYMENT_RPC_URL = "https://testnet.hsk.xyz"
-  PAYMENT_CONTRACT = "0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b"
-  PUBLIC_PAYMENT_RPC_URL = "https://testnet.hsk.xyz"
+  # The payment chain: Sepolia (runbook docs/runbooks/step-5-live-hsp.md, step 6). Terms stay on 133.
+  PAYMENT_RPC_URL = "https://ethereum-sepolia-rpc.publicnode.com"
+  PAYMENT_CONTRACT = "0x6885c872a716fc0e78821b48985ab895b2ac0b6c"
+  PUBLIC_PAYMENT_RPC_URL = "https://ethereum-sepolia-rpc.publicnode.com"
 
 [http_service]
   internal_port = 3000

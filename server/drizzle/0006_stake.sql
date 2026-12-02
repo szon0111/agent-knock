@@ -1,0 +1,1 @@
+ALTER TABLE "knocks" ADD COLUMN "floor_usd" text;

@@ -51,6 +51,7 @@ describe("receiving agent (spec 4.4)", () => {
       const row = await knockRow(h, k.knockId);
       expect(row).toMatchObject({ state: "replied", replyText: "We open at 9.", repliedBy: DELEGATE, agentSuggestion: "reply" });
       expect(model.calls[0]!.message).toBe("When do you open?");
+      expect(model.calls[0]!.stakeMultiple).toBe(1); // no stake: the deposit is the inbox's minimum
     } finally {
       await h.stop();
     }
@@ -325,4 +326,14 @@ describe("receiving agent (spec 4.4)", () => {
       await h.stop();
     }
   });
+});
+
+test("the stake reaches the model as data: stake_multiple next to the message", async () => {
+  const { userContent, SYSTEM_PROMPT } = await import("../src/agent/model");
+  const c = JSON.parse(userContent({
+    message: "m", ownerNote: "", stakeMultiple: 5,
+    trackRecord: { server: { replied: 0, junked: 0, expired: 0 }, onChainThisInbox: null },
+  }));
+  expect(c.stake_multiple).toBe(5);
+  expect(SYSTEM_PROMPT).toContain("stake_multiple");
 });

@@ -21,7 +21,7 @@ export function mountKnockRoutes(app: Hono, rt: Runtime, svc = new KnockService(
 
   app.post("/i/:owner/knocks", async (c) => {
     const b = await body(c);
-    return c.json(await svc.create({ owner: c.req.param("owner"), message: b.message, payer: b.payer, ip: ip(c) }), 201);
+    return c.json(await svc.create({ owner: c.req.param("owner"), message: b.message, payer: b.payer, ip: ip(c), stakeUsd: b.stakeUsd }), 201);
   });
 
   app.get("/knocks/:id", async (c) => c.json(await svc.get(c.req.param("id"), auth(c))));

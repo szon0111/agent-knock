@@ -1,3 +1,4 @@
+import { floorAmountOf } from "../knocks/service";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getAddress, keccak256, toBytes, type Address, type Hex } from "viem";
 import { knockBondDomain, knockBondTypes } from "@agent-knock/shared";
@@ -92,6 +93,14 @@ export async function trackRecord(rt: Runtime, owner: Address, payer: Address): 
  * fixed JSON; on any failure stores AGENT_UNAVAILABLE. Auto-replies only
  * through the derived delegate, and never junks: this module has no junk path.
  */
+/** amount / floor, to one decimal place; 1 when unknown. */
+export function stakeMultiple(amount: string, floor: string): number {
+  const a = BigInt(amount);
+  const f = BigInt(floor);
+  if (f <= 0n) return 1;
+  return Number((a * 10n) / f) / 10;
+}
+
 export async function runAgent(rt: Runtime, knockId: string): Promise<"done" | "skipped"> {
   const model = rt.agentModel;
   if (!model || !rt.payment) return "skipped";
@@ -104,7 +113,10 @@ export async function runAgent(rt: Runtime, knockId: string): Promise<"done" | "
   let fromModel = false;
   try {
     const raw = await withTimeout(
-      model.decide({ message: row.message, trackRecord: await trackRecord(rt, owner, getAddress(row.payer)), ownerNote: box?.note ?? "" },
+      model.decide({
+        message: row.message, trackRecord: await trackRecord(rt, owner, getAddress(row.payer)), ownerNote: box?.note ?? "",
+        stakeMultiple: stakeMultiple(row.amount, floorAmountOf(row, rt.chainConfig?.decimals ?? null)),
+      },
         { timeoutMs: rt.config.agentTimeoutMs }),
       rt.config.agentTimeoutMs,
     );

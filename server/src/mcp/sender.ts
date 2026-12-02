@@ -58,9 +58,9 @@ export function buildSenderMcp(svc: KnockService, ip: string): McpServer {
 
   tool("get_terms", "Read an inbox's terms: the deposit in US cents, the reply window in seconds, whether it is active, and the payment chain, contract and token.",
     { owner: z.string() }, (a) => svc.terms(a.owner));
-  tool("start_knock", "Start a knock on an inbox. Returns the knock ID, the deposit address, every input needed to recompute it, the EIP-712 payment data to sign, the exact token total, the quote expiry and a secret knock_token. Keep the knock_token: every later call needs it.",
-    { owner: z.string(), message: z.string(), payer: z.string() },
-    (a) => svc.create({ owner: a.owner, message: a.message, payer: a.payer, ip }));
+  tool("start_knock", "Start a knock on an inbox. Optional stake_usd (US cents, a whole number) deposits more than the inbox's minimum, to show how sure you are; a reply or silence returns all of it, junk forfeits all of it. Returns the knock ID, the deposit address, every input needed to recompute it, the EIP-712 payment data to sign, the exact token total, the quote expiry and a secret knock_token. Keep the knock_token: every later call needs it.",
+    { owner: z.string(), message: z.string(), payer: z.string(), stake_usd: z.number().int().optional() },
+    (a) => svc.create({ owner: a.owner, message: a.message, payer: a.payer, ip, stakeUsd: a.stake_usd }));
   tool("finalize_knock", "Send your EIP-712 signature of the quoted payment. On requote_required, call requote_knock, check and ask again, and sign the new quote.",
     { ...knock, signature: z.string() }, (a) => svc.finalize(a.knock_id, bearer(a.knock_token), { signature: a.signature }));
   tool("submit_knock", "Submit the finalized payment to HSP. Call it once, after your user says yes a second time.",

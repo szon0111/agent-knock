@@ -33,6 +33,8 @@ export const knocks = pgTable("knocks", {
   messageHash: text("message_hash").notNull(),
   /** Face amount (raw units) until open; the received amount after. */
   amount: text("amount").notNull(),
+  /** The inbox's minimum (terms amountUsd, US cents) when the knock started. A stake may exceed it. */
+  floorUsd: text("floor_usd"),
   replyWindow: text("reply_window").notNull(),
   nonce: text("nonce").notNull(),
   depositAddress: text("deposit_address").notNull(),

@@ -103,7 +103,7 @@ describe("owner endpoints (spec 4.2)", () => {
     box = await (await h.request("/inbox", { headers: s })).json();
     expect(Object.keys(box).sort()).toEqual(["delegateAddress", "delegateOn", "knocks", "note", "owner"]);
     expect(Object.keys(box.knocks[0]).sort()).toEqual([
-      "amount", "createdAt", "draft", "knockId", "message", "payer", "repliedBy", "replyBy", "replyText", "state", "suggestion", "summary", "thread",
+      "amount", "createdAt", "draft", "floorAmount", "knockId", "message", "payer", "repliedBy", "replyBy", "replyText", "state", "suggestion", "summary", "thread",
     ]);
     expect(box.knocks[0].thread).toBeNull(); // a held knock has no thread
     expect(box.knocks[0]).toMatchObject({ knockId: k.knockId, state: "held", message: "inbox test", payer: h.payer.address });

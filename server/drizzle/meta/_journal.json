@@ -43,6 +43,13 @@
       "when": 1796225374992,
       "tag": "0005_threads",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796227444479,
+      "tag": "0006_stake",
+      "breakpoints": true
     }
   ]
 }

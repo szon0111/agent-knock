@@ -50,7 +50,7 @@ export class KnockService {
     };
   }
 
-  async create(input: { owner: string; message: unknown; payer: unknown; ip: string }) {
+  async create(input: { owner: string; message: unknown; payer: unknown; ip: string; stakeUsd?: unknown }) {
     const { cc, payment, terms } = this.rt.readyParts();
     const owner = parseAddress(input.owner, "owner");
     const payer = parseAddress(input.payer, "payer");
@@ -73,7 +73,10 @@ export class KnockService {
       throw new ApiError(409, "terms_invalid", `this inbox's reply window must be ${MIN_REPLY_WINDOW} to ${MAX_REPLY_WINDOW} seconds`);
     }
 
-    const amount = faceAmount(t.amountUsd, cc.decimals);
+    // The stake: the sender may deposit more than the inbox's minimum (US cents, a whole number). The
+    // owner's terms are the floor; a reply or silence returns the whole stake and junk forfeits it.
+    const stakeUsd = parseStake(input.stakeUsd, t.amountUsd);
+    const amount = faceAmount(stakeUsd, cc.decimals);
     const nonce = randomBytes32();
     const mh = messageHash(message);
     const knockId = knockIdOf({ owner, payer, token: cc.token, amount, replyWindow: t.replyWindow, messageHash: mh, nonce });
@@ -85,13 +88,13 @@ export class KnockService {
     await this.db.insert(knocks).values({
       id: knockId, owner, payer, token: cc.token, message, messageHash: mh, amount: amount.toString(),
       replyWindow: t.replyWindow.toString(), nonce, depositAddress: dep, state: "created", ip: input.ip,
-      knockTokenHash: hash, cartExpiry,
+      knockTokenHash: hash, cartExpiry, floorUsd: t.amountUsd.toString(),
     });
 
     let flowId: string;
     try {
       const order = await this.rt.hsp.createOrder(
-        { knockId, payTo: dep, amountUsdCents: t.amountUsd, cartExpiry, chain: cc }, { knockId },
+        { knockId, payTo: dep, amountUsdCents: stakeUsd, cartExpiry, chain: cc }, { knockId },
       );
       flowId = order.flowId;
       await this.db.update(knocks).set({ flowId: order.flowId, paymentRequestId: order.paymentRequestId }).where(eq(knocks.id, knockId));
@@ -238,6 +241,7 @@ export class KnockService {
       replyWindow: k.replyWindow, messageHash: k.messageHash, nonce: k.nonce, depositAddress: k.depositAddress,
       contract: payment.contract, chainId: payment.chainId, eip712: k.eip712, tokenTotalRaw: k.tokenTotalRaw,
       quoteExpiresAt: k.quoteExpiresAt?.toISOString() ?? null, hspMode: this.rt.config.hspMode,
+      floorAmount: floorAmountOf(k, this.rt.chainConfig?.decimals ?? null),
     };
   }
 
@@ -309,4 +313,28 @@ export class KnockService {
       .where(and(eq(knocks.owner, owner), inArray(knocks.state, DELIVERED_STATES)))
       .orderBy(desc(knocks.createdAt));
   }
+}
+
+/** A stake at most this many times the floor, and never above STAKE_MAX_USD_CENTS. */
+export const STAKE_MAX_MULTIPLE = 100n;
+export const STAKE_MAX_USD_CENTS = 5000n;
+
+/** The stake in US cents: absent means the floor; otherwise a whole number from the floor to the cap. */
+export function parseStake(v: unknown, floorUsd: bigint): bigint {
+  if (v === undefined || v === null) return floorUsd;
+  if (typeof v !== "number" || !Number.isSafeInteger(v)) {
+    throw new ApiError(400, "invalid_stake", "stakeUsd must be a whole number of US cents");
+  }
+  const stake = BigInt(v);
+  const cap = floorUsd * STAKE_MAX_MULTIPLE < STAKE_MAX_USD_CENTS ? floorUsd * STAKE_MAX_MULTIPLE : STAKE_MAX_USD_CENTS;
+  if (stake < floorUsd || stake > cap) {
+    throw new ApiError(400, "invalid_stake", `stakeUsd must be from ${floorUsd} (the inbox's minimum) to ${cap} US cents`);
+  }
+  return stake;
+}
+
+/** The inbox's minimum in token units, for showing a stake as a multiple. Falls back to the amount. */
+export function floorAmountOf(k: Knock, decimals: number | null): string {
+  if (!k.floorUsd || decimals === null) return k.amount;
+  return faceAmount(BigInt(k.floorUsd), decimals).toString();
 }

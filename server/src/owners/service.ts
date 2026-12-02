@@ -7,7 +7,7 @@ import { transition } from "../db/transition";
 import { liveWindow, relayReply } from "../knocks/replies";
 import { ApiError } from "../errors";
 import { ThreadService } from "../knocks/thread";
-import { KnockService } from "../knocks/service";
+import { KnockService, floorAmountOf } from "../knocks/service";
 import { assertKnockId } from "../knocks/id";
 import type { Runtime } from "../runtime";
 import { delegateAccount } from "./delegate";
@@ -221,6 +221,7 @@ export class OwnerService {
   protected view(k: Knock) {
     return {
       knockId: k.id, state: k.state, payer: getAddress(k.payer), message: k.message, amount: k.amount, replyBy: k.replyBy,
+      floorAmount: floorAmountOf(k, this.rt.chainConfig?.decimals ?? null),
       summary: k.agentSummary, suggestion: k.agentSuggestion, draft: k.agentDraft,
       replyText: k.replyText, repliedBy: k.repliedBy, createdAt: k.createdAt.toISOString(),
     };

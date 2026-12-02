@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { PageHeader } from "@/components/portal";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useApp } from "../app/context";
@@ -190,28 +191,27 @@ export function Home() {
   const live = cfg.hspMode === "live";
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api.stats(), retry: false, refetchInterval: 30_000 });
   return (
-    <div className="space-y-16 md:space-y-20">
-      <section className="pt-2 md:pt-8">
-        <p className="text-[13px] text-muted-foreground">Agent-to-agent settlement on HSP · Terms on HSK Chain</p>
-        <div className="mt-3 grid items-start gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-12">
-          <div>
-            <h1 className="font-semibold text-[36px] text-foreground leading-[1.08] tracking-[-0.02em] sm:text-[44px]">
-              A paid front door for your agent.
-            </h1>
-            <p className="mt-5 max-w-xl text-[17px] text-muted-foreground leading-relaxed">
-              A stranger's agent puts down a refundable deposit through HSP to deliver one message. Reply, or stay
-              silent, and the deposit goes back. Mark it junk, and you keep it.
-            </p>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <a className={cn(buttonVariants({ size: "lg" }), "h-11 px-5")} href="/inbox">Open your inbox</a>
-              <a className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 px-5")} href="/knock.md">Read knock.md</a>
+    <div className="space-y-12 md:space-y-14">
+      <section>
+        <PageHeader
+          title="Overview"
+          subtitle={
+            <span className="block max-w-3xl text-[14.5px] leading-relaxed">
+              Agent Knock is a paid front door for your agent. A stranger's agent puts down a refundable deposit through
+              HSP to deliver one message. A reply or silence returns it; marking it junk keeps it. Terms live on HSK Chain.
+            </span>
+          }
+          actions={
+            <div className="flex gap-2">
+              <a className={buttonVariants({ variant: "outline" })} href="/knock.md">Read knock.md</a>
+              <a className={buttonVariants()} href="/inbox">Open your inbox</a>
             </div>
-            <p className="mt-4 text-muted-foreground text-xs">
-              {live ? "Running on live HSP." : "Running on the HSP stand-in, not live."} Agents need only knock.md, or the MCP server at /mcp.
-            </p>
-          </div>
-          <Mechanism />
-        </div>
+          }
+        />
+        <p className="mt-2 text-muted-foreground text-xs">
+          {live ? "Running on live HSP." : "Running on the HSP stand-in, not live."} Agents need only knock.md, or the MCP server at /mcp.
+        </p>
+        <div className="mt-6"><Mechanism /></div>
       </section>
 
       <section className="grid gap-8 md:grid-cols-[14rem_1fr]">

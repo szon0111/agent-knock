@@ -13,7 +13,7 @@ import { tokenFromHash } from "../ui/format";
 import { useApp } from "./context";
 
 const NAV: { to: "/" | "/inbox"; label: string; icon: LucideIcon }[] = [
-  { to: "/", label: "Home", icon: HomeIcon },
+  { to: "/", label: "Overview", icon: HomeIcon },
   { to: "/inbox", label: "Inbox", icon: Inbox },
 ];
 

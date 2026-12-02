@@ -36,7 +36,7 @@ export function TermsForm({ owner, wallet }: { owner: Address; wallet: Wallet })
     try {
       const body = await signSetTerms(wallet, cfg, { amountUsd, replyWindow: BigInt(window), active, owner });
       const r = await api.setTerms(body);
-      setStatus({ text: `Terms sent. Transaction ${r.txHash}.`, ok: true });
+      setStatus({ text: "Terms published", ok: true, tx: r.txHash, chainId: cfg.termsChainId });
       await current.refetch();
     } catch (err) {
       setStatus({ text: messageOf(err), ok: false });

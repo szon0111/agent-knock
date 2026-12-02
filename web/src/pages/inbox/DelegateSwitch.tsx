@@ -22,7 +22,7 @@ export function DelegateSwitch(
     try {
       const body = await signSetDelegate(wallet, cfg, { on: !on, delegateAddress, owner });
       const r = await api.setDelegate(body);
-      setStatus({ text: `Sent. Transaction ${r.txHash}.`, ok: true });
+      setStatus({ text: on ? "Receiving agent turned off" : "Receiving agent turned on", ok: true, tx: r.txHash, chainId: cfg.paymentChainId });
       onDone();
     } catch (err) {
       setStatus({ text: messageOf(err), ok: false });

@@ -1,4 +1,6 @@
+import { CheckCircle2, ExternalLink } from "lucide-react";
 import type { Tone } from "@/components/portal";
+import { chainName, explorerTx } from "../chain/chains";
 import { cn } from "@/lib/utils";
 import type { KnockState } from "../api/types";
 
@@ -20,13 +22,38 @@ export function stateTone(state: string): Tone {
   return (STATE_TONE as Record<string, Tone>)[state] ?? "muted";
 }
 
-/** The result line under a form: green when it worked, red when it did not. */
-export type Outcome = { text: string; ok: boolean } | null;
+/**
+ * The result line under a form. A success can carry the relayed transaction: it then shows as a
+ * compact chip with a short hash linked to the chain's explorer. A failure is a red sentence.
+ */
+export type Outcome = { text: string; ok: boolean; tx?: string; chainId?: number | null } | null;
 
 export function OutcomeText({ outcome, className }: { outcome: Outcome; className?: string }) {
   if (!outcome) return null;
+  if (!outcome.ok) return <p className={cn("break-words text-destructive text-sm", className)}>{outcome.text}</p>;
+  const tx = outcome.tx;
+  const short = tx ? `${tx.slice(0, 8)}…${tx.slice(-4)}` : null;
+  const href = tx ? explorerTx(outcome.chainId ?? null, tx) : null;
   return (
-    <p className={cn("break-words text-sm", outcome.ok ? "text-status-ok-text" : "text-destructive", className)}>{outcome.text}</p>
+    <p
+      className={cn(
+        "inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-status-ok/10 px-3 py-1.5 font-medium text-[13px] text-status-ok-text",
+        className,
+      )}
+    >
+      <CheckCircle2 aria-hidden className="size-4 shrink-0" />
+      <span>{outcome.text}</span>
+      {short ? (
+        href ? (
+          <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[12px] text-primary hover:underline">
+            {short} on {chainName(outcome.chainId ?? null)}
+            <ExternalLink aria-hidden className="size-3" />
+          </a>
+        ) : (
+          <span className="font-mono text-[12px] text-muted-foreground">{short}</span>
+        )
+      ) : null}
+    </p>
   );
 }
 

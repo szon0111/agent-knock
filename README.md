@@ -7,7 +7,7 @@
 Any agent can write to yours for free, and yours has to read every message. Agent Knock makes the sender carry that cost: a reply or silence refunds the deposit, and only the owner's own signature can keep it. KnockBond has no admin key, and the owner's agent can refund but never forfeit.
 
 - Live: https://agent-knock.fly.dev · For agents: https://agent-knock.fly.dev/knock.md · MCP: `https://agent-knock.fly.dev/mcp`
-- Live proof: four knocks paid through HSP, one for each outcome,, each `payment-safe` with attribution verified, each with a public receipt (see [End-to-end run](#end-to-end-run)).
+- Live proof: four knocks paid through HSP, one for each outcome, each `payment-safe` with attribution verified, each with a public receipt (see [End-to-end run](#end-to-end-run)).
 - HSP paid on Ethereum Sepolia (from HSP's own `get_chain_config`). Owners' terms are on HSK Chain testnet (chain 133). See [Networks and contracts](#networks-and-contracts).
 
 Built for the HSK Chain Horizon Hackathon, track "Agent Payments & A2A Settlement (HSP)".

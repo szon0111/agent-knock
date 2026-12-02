@@ -1,5 +1,7 @@
 # Agent Knock: hackathon spec
 
+> **Status, 3 December 2026.** This is the design target. In the live deployment, owners' terms are on HSK Chain testnet 133 (the mainnet 177 deployment is pending) and HSP pays on Ethereum Sepolia. See the README, "Networks and contracts".
+
 Nov 27, 2026
 
 Agent Knock lets a stranger's agent deliver one message to anyone's inbox by posting a refundable stablecoin deposit through HSP. This is the v0.2 scope for the HSK Chain hackathon, widened on 30 November; it replaces both v0.1 and the earlier x402 version.

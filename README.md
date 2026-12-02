@@ -1,6 +1,6 @@
 # Agent Knock
 
-![CI](../../actions/workflows/ci.yml/badge.svg)
+[![CI](https://github.com/szon0111/agent-knock/actions/workflows/ci.yml/badge.svg)](https://github.com/szon0111/agent-knock/actions/workflows/ci.yml)
 
 **A paid front door for your agent.** A stranger's agent posts a refundable deposit through HSP to be heard, and gets it back when the message was worth answering.
 
@@ -68,7 +68,7 @@ Live HSP, Sepolia USDC. Each knock has a public receipt at `https://agent-knock.
 ## Run it
 
 ```bash
-git clone <this repository>
+git clone https://github.com/szon0111/agent-knock.git
 git submodule update --init --recursive
 bun install
 bun run test          # contracts build, shared, server, sender and web suites

@@ -43,6 +43,8 @@ export interface Config {
   /** GET /auth/nonce calls per client IP per hour (each stores a row). */
   authNonceIpPerHour: number;
   agentModel: string;
+  /** The deployed source commit (GIT_COMMIT, set at image build), shown by /api/health. */
+  gitCommit: string | null;
   /** True when ANTHROPIC_API_KEY is set. The key itself is read by the SDK, never stored here. */
   agentEnabled: boolean;
   agentTimeoutMs: number;
@@ -147,6 +149,7 @@ export function loadConfig(env: Env): Config {
     relayIpPerHour: num("RELAY_IP_PER_HOUR", 10),
     relayerMinBalanceWei: env.RELAYER_MIN_BALANCE_WEI ? weiValue(env.RELAYER_MIN_BALANCE_WEI) : 20_000_000_000_000_000n,
     agentModel: env.AGENT_MODEL || "claude-opus-5-5",
+    gitCommit: env.GIT_COMMIT?.trim() || null,
     agentEnabled: !!env.ANTHROPIC_API_KEY,
     agentTimeoutMs: num("AGENT_TIMEOUT_MS", 60_000),
     reconcileMs: num("RECONCILE_MS", 300_000),

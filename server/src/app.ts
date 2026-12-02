@@ -4,6 +4,7 @@ import { ApiError } from "./errors";
 import { outboundIp, type Fetcher } from "./ip";
 import { renderKnockMd } from "./knockmd";
 import { mountSenderMcp } from "./mcp/sender";
+import { health } from "./health";
 import { ReceiptService } from "./knocks/receipt";
 import { mountKnockRoutes } from "./routes/knocks";
 import { mountOwnerRoutes } from "./routes/owners";
@@ -39,6 +40,12 @@ export function createApp(
       ? c.json(rt.apiConfig())
       : c.json({ ready: false, notReadyReason: deps.startupReason ?? "server is not configured" }, 503),
   );
+
+  app.get("/api/health", async (c) => {
+    if (!rt) return c.json({ ok: false, ready: false, reason: deps.startupReason ?? "server is not configured" }, 503);
+    const h = await health(rt);
+    return c.json(h, h.ok ? 200 : 503);
+  });
 
   // knock.md (spec 5.1): always answers, rendered from the live config; a notice when not ready.
   app.get("/knock.md", (c) => {

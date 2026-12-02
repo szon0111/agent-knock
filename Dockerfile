@@ -21,6 +21,9 @@ RUN bun install --frozen-lockfile --production
 COPY shared shared
 COPY server server
 COPY --from=web /app/web/dist web/dist
+# The source commit, shown by /api/health. Deploy with: fly deploy --build-arg GIT_COMMIT=$(git rev-parse --short HEAD)
+ARG GIT_COMMIT=""
+ENV GIT_COMMIT=$GIT_COMMIT
 ENV PORT=3000
 ENV WEB_DIST=/app/web/dist
 EXPOSE 3000

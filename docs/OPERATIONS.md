@@ -31,7 +31,7 @@ Every deploy passes these gates, in order:
 1. All suites pass: `bun run test` and `(cd contracts && forge test)`.
 2. A local memory check of the Docker image: resident memory well under 512 MB, no "out of memory" lines.
 3. `/api/ip` returns `209.71.120.156` before the deploy.
-4. `fly deploy --ha=false -a agent-knock`. Keep `--ha=false`: relay caps assume one machine.
+4. `fly deploy --ha=false -a agent-knock --build-arg GIT_COMMIT=$(git rev-parse --short HEAD)`. Keep `--ha=false`: relay caps assume one machine. `/api/health` then shows the commit.
 5. After the deploy: `/api/ip` returns the same address, `/api/config` shows `"ready":true`, and the logs show no "out of memory".
 
 **Rollback:** `fly releases -a agent-knock`, then `fly deploy --image <previous image> --ha=false -a agent-knock`.

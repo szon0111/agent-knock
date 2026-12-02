@@ -9,7 +9,7 @@ First release with live HSP payments.
 - Payment network chosen from HSP's `get_chain_config` with `HSP_CHAIN_ID` and `HSP_TOKEN_SYMBOL`. Live on Ethereum Sepolia with Circle's USDC.
 - KnockBond on Sepolia `0x6885c872a716fc0e78821b48985ab895b2ac0b6c`, verified on Sourcify (exact match).
 - Public knock receipt: `GET /api/receipts/:id` and the page `/k/:id`, from HSP's own steps to every KnockBond transaction, with explorer links.
-- Live outcomes, each `payment-safe` with attribution verified: expiry refund, junk forfeit, owner reply (README, "End-to-end run").
+- Live outcomes, each `payment-safe` with attribution verified: expiry refund, junk forfeit, owner reply, and the receiving agent replying by itself (README, "End-to-end run").
 - Overview page with a diagram of how a knock moves money, and a live ledger of settled knocks (`GET /api/stats`).
 - Inbox profile `/i/<owner>` as a shareable knock link, with a ready-to-copy instruction for an agent.
 - `GET /api/health`: database, both chains with the relayer balance floor, HSP's last successful call, and the deployed commit.

@@ -95,6 +95,7 @@ describe("InboxPage", () => {
       },
     });
     const msg = await screen.findByText("<b>Saturday</b> please");
+    expect(screen.getByText(/Open until 2026-12-10 00:00 UTC/)).toBeTruthy(); // never the browser's locale
     expect(document.querySelector("b")).toBeNull();
     expect(msg).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/answer in the thread/i), { target: { value: "Booked for Saturday." } });

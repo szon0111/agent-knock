@@ -3,6 +3,7 @@ import { MICRO_LABEL } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { useApp } from "../../app/context";
 import type { KnockThread } from "../../api/types";
+import { formatUnix } from "../../ui/format";
 import { TEXT_AREA } from "../../ui/status";
 import { messageOf } from "./errors";
 
@@ -28,7 +29,8 @@ export function Thread({ knockId, thread, onDone }: { knockId: string; thread: K
 
   const send = () => run(async () => { await api.threadReply(knockId, text); setText(""); });
   const close = () => run(() => api.closeThread(knockId));
-  const closes = thread.closesAt ? new Date(thread.closesAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : null;
+  // The app's one date format, independent of the browser's language.
+  const closes = thread.closesAt ? formatUnix(String(Math.floor(Date.parse(thread.closesAt) / 1000))) : null;
 
   return (
     <div className="space-y-3 rounded-lg border border-border p-3">

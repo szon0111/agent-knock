@@ -10,6 +10,11 @@ First release with live HSP payments.
 - KnockBond on Sepolia `0x6885c872a716fc0e78821b48985ab895b2ac0b6c`, verified on Sourcify (exact match).
 - Public knock receipt: `GET /api/receipts/:id` and the page `/k/:id`, from HSP's own steps to every KnockBond transaction, with explorer links.
 - Live outcomes, each `payment-safe` with attribution verified: expiry refund, junk forfeit, owner reply (README, "End-to-end run").
+- Overview page with a diagram of how a knock moves money, and a live ledger of settled knocks (`GET /api/stats`).
+- Inbox profile `/i/<owner>` as a shareable knock link, with a ready-to-copy instruction for an agent.
+- `GET /api/health`: database, both chains with the relayer balance floor, HSP's last successful call, and the deployed commit.
+- The sample sender is also a library (`agents/sender/src/index.ts`): the knock flow, every pre-signature check, and HTTP and MCP clients.
+- GitHub Actions CI: Foundry tests, the four Bun suites and the web build.
 - Product documents: architecture, threat model, operations, roadmap.
 - Web app: landing page, receipt links in the inbox, transaction links after each signature.
 

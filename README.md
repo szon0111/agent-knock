@@ -40,8 +40,8 @@ Live HSP, Sepolia USDC. Each knock has a public receipt at `https://agent-knock.
 | --- | --- | --- | --- | --- |
 | Expiry (silence refunds the sender), 2026-12-02 | [`0x4ccd701f…dc33`](https://agent-knock.fly.dev/k/0x4ccd701fc638b5ce4702750cc72cea1cf967be407404b0e3c78778775e67dc33) | [`0x545c7a5e…4e90`](https://sepolia.etherscan.io/tx/0x545c7a5e24d7a7f326503d5cd2e31379f0de81dc9d49d9018619e58ef3904e90) | `Expired` [`0xb4e5169d…b197`](https://sepolia.etherscan.io/tx/0xb4e5169d5a57a64f64f3ba5835831a42921f7b2f8f79c44951f98e168e43b197) | true |
 | Agent reply | TODO | TODO | TODO | TODO |
-| Junk forfeit | TODO | TODO | TODO | TODO |
-| Owner reply | TODO | TODO | TODO | TODO |
+| Junk forfeit (the agent suggested junk; only the owner's signature could keep the deposit), 2026-12-02 | [`0xb3c1a6c9…110b`](https://agent-knock.fly.dev/k/0xb3c1a6c9d35cfd3511d7e0327b533352d9e97689816552093fcb27c1463a110b) | [`0xfb10ecda…36b2`](https://sepolia.etherscan.io/tx/0xfb10ecda8ae3a36d4ad929064d97605331589f6dfe1d07e921a83f267eef36b2) | `Junked` [`0xe28452ae…e0b1`](https://sepolia.etherscan.io/tx/0xe28452ae4874447330b0755eb6f505e695e7a866f3cb6c0ce07b5f4440cee0b1) | true |
+| Owner reply (refunds the sender), 2026-12-02 | [`0x6d7bb870…ffd9`](https://agent-knock.fly.dev/k/0x6d7bb870b002859849a6f7bae8597fe1254a364c376d1ffeaa3d355dcd24ffd9) | [`0x0ef23bde…3556`](https://sepolia.etherscan.io/tx/0x0ef23bde6b973fccdcb7e90650ff24bce4072186bc880d8ca308f64760423556) | `Replied` [`0x491cbb45…0957`](https://sepolia.etherscan.io/tx/0x491cbb45ab4a08ea0eb27a4810d7165c3f55877297db635df08aa86a73e50957) | true |
 
 `knock.md` check with a fresh agent: **passed on 2026-11-30** against a local stand-in (chain 31337). A Claude agent with no other context followed only `/knock.md`, recomputed the knock ID and deposit address on the pinned KnockBond, ran every listed check, asked before signing and before submitting, and its knock `0x7ad534a2…c88caddd` reached `held`. In stand-in mode the deposit is minted by the stand-in, not pulled from the payer with the signed authorization; with live HSP, HSP executes the authorization.
 

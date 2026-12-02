@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, useParams } from "@tanstack/react-router";
-import { FileText, Home as HomeIcon, Inbox, type LucideIcon } from "lucide-react";
+import { DoorOpen, FileText, Home as HomeIcon, Inbox, type LucideIcon } from "lucide-react";
+import { chainName } from "../chain/chains";
 import { FOCUS_RING } from "@/components/portal";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -27,7 +28,10 @@ const RAIL_ITEM = cn(
 function Brand() {
   return (
     <Link to="/" className={cn("flex shrink-0 items-center gap-2 rounded-lg px-1 md:px-2.5", FOCUS_RING)}>
-      <span className="whitespace-nowrap font-heading text-lg text-foreground">Agent Knock</span>
+      <span className="flex size-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-ring text-primary-foreground shadow-sm">
+        <DoorOpen aria-hidden className="size-4" strokeWidth={2.1} />
+      </span>
+      <span className="whitespace-nowrap font-semibold text-[17px] text-foreground tracking-[-0.01em]">Agent Knock</span>
       <span className="rounded-[5px] bg-primary/10 px-1.5 py-[3px] font-bold text-[9px] text-primary tracking-[0.8px]">TESTNET</span>
     </Link>
   );
@@ -70,6 +74,22 @@ function TabBar() {
   );
 }
 
+/** The sidebar's footer: where payments and terms live, from /api/config. */
+function NetworkStatus() {
+  const { cfg } = useApp();
+  const live = cfg.hspMode === "live";
+  return (
+    <div className="absolute inset-x-3.5 bottom-5 space-y-2 rounded-xl border border-border bg-muted/60 p-3 text-[11.5px]">
+      <p className="flex items-center gap-1.5 font-semibold text-foreground">
+        <span className={cn("size-1.5 rounded-full", cfg.ready ? (live ? "bg-status-ok" : "bg-status-warn") : "bg-destructive")} />
+        {cfg.ready ? (live ? "HSP live" : "HSP stand-in") : "Not ready"}
+      </p>
+      <p className="text-muted-foreground leading-snug">Payments on {chainName(cfg.paymentChainId)}</p>
+      <p className="text-muted-foreground leading-snug">Terms on {chainName(cfg.termsChainId)}</p>
+    </div>
+  );
+}
+
 function Layout() {
   const { cfg } = useApp();
   return (
@@ -80,6 +100,7 @@ function Layout() {
           <div className="mb-1.5 px-2.5 font-semibold text-[10px] text-muted-foreground uppercase tracking-[1px]">Pages</div>
           <NavLinks />
         </nav>
+        <NetworkStatus />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-border border-b bg-background/80 px-3 backdrop-blur sm:px-4 md:px-8">
@@ -94,7 +115,7 @@ function Layout() {
             </a>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-4xl space-y-5 px-3 pt-5 pb-28 sm:px-4 md:px-8 md:py-8">
+        <main className="mx-auto w-full max-w-5xl space-y-5 px-3 pt-5 pb-28 sm:px-4 md:px-8 md:py-8">
           <StandinBanner cfg={cfg} />
           <Outlet />
         </main>

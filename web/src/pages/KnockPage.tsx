@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, CircleDashed, ExternalLink, ShieldCheck, XCircle } from "lucide-react";
 import type { ReactNode } from "react";
-import { LoadingState, MICRO_LABEL, Notice, PageHeader, Panel, Spinner, StatusPill } from "@/components/portal";
+import { LoadingState, MICRO_LABEL, Notice, Panel, Spinner, StatusPill } from "@/components/portal";
 import { useApp } from "../app/context";
 import type { Receipt, ReceiptChainEvent } from "../api/types";
 import { chainName, explorerTx } from "../chain/chains";
@@ -52,7 +52,7 @@ function Step({ state, title, tool, time, children }: {
     : state === "failed" ? <XCircle aria-hidden className="size-4 text-destructive" /> : <Spinner className="size-4" />;
   return (
     <li className="relative flex gap-3 pb-4 last:pb-0">
-      <span className="mt-0.5 shrink-0">{icon}</span>
+      <span className="relative z-10 mt-0.5 shrink-0 rounded-full bg-card">{icon}</span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <p className={state === "waiting" ? "text-muted-foreground text-sm" : "text-foreground text-sm"}>{title}</p>
@@ -68,9 +68,27 @@ function Step({ state, title, tool, time, children }: {
 function Act({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <Panel title={<span className="flex items-center gap-2"><span className={MICRO_LABEL}>{n}</span>{title}</span>}>
-      <ol>{children}</ol>
+      <ol className="relative before:absolute before:top-2 before:bottom-2 before:left-[7.5px] before:w-px before:bg-border">{children}</ol>
     </Panel>
   );
+}
+
+function headline(r: Receipt): { text: string; tone: string } {
+  const out = r.chain?.find((e) => e.event in OUTCOME && e.event !== "Opened");
+  if (out?.event === "Junked") return { text: "Marked as junk. The owner kept the deposit.", tone: "text-status-warn-text" };
+  if (out?.event === "Replied") return { text: "Answered. The deposit went back to the sender.", tone: "text-status-ok-text" };
+  if (out?.event === "Expired") return { text: "No reply in time. The deposit went back to the sender.", tone: "text-status-ok-text" };
+  if (out) return { text: OUTCOME[out.event]!.label, tone: "text-foreground" };
+  if (r.state === "failed") return { text: "The payment failed. No deposit was taken.", tone: "text-destructive" };
+  if (r.state === "held") return { text: "Delivered. The deposit is held until the owner decides.", tone: "text-primary" };
+  return { text: "Settling through HSP…", tone: "text-primary" };
+}
+
+function settleTime(r: Receipt): string | null {
+  const first = r.hsp[0];
+  if (!first || !r.deliveredAt) return null;
+  const s = Math.max(0, Math.round((Date.parse(r.deliveredAt) - Date.parse(first.at)) / 1000));
+  return `${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
 function amountText(r: Receipt): string {
@@ -90,18 +108,15 @@ function ReceiptView({ r }: { r: Receipt }) {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Knock receipt"
-        subtitle={<span className="break-all font-mono text-xs">{r.knockId}</span>}
-        actions={<StatusPill tone={stateTone(r.state)}>{r.state}</StatusPill>}
-      />
-      <Panel title="Deposit">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-16px_rgb(30_50_120/0.25)] sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="font-semibold text-[11px] text-primary uppercase tracking-[1.2px]">Knock receipt</p>
+          <StatusPill tone={stateTone(r.state)}>{r.state}</StatusPill>
+        </div>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-money font-semibold text-[28px] text-foreground leading-none">{amountText(r)}</p>
-            <p className="mt-2 text-muted-foreground text-xs">
-              Paid through HSP on {chainName(r.paymentChainId)}. {live ? "Live HSP." : "HSP stand-in (not live)."}
-            </p>
+            <p className="font-money font-semibold text-[34px] text-foreground leading-none sm:text-[40px]">{amountText(r)}</p>
+            <p className={`mt-3 font-semibold text-[17px] ${headline(r).tone}`}>{headline(r).text}</p>
           </div>
           {r.attributionVerified ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-status-ok/10 px-3 py-1 font-semibold text-status-ok-text text-xs">
@@ -109,7 +124,15 @@ function ReceiptView({ r }: { r: Receipt }) {
             </span>
           ) : null}
         </div>
-        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2 text-xs sm:grid-cols-[9rem_1fr]">
+        <div className="mt-5 grid grid-cols-2 gap-3 border-border border-t pt-4 text-xs sm:grid-cols-3">
+          <div><p className={MICRO_LABEL}>Settled by HSP in</p><p className="mt-1 font-money text-foreground text-sm">{settleTime(r) ?? "not yet"}</p></div>
+          <div><p className={MICRO_LABEL}>Payment network</p><p className="mt-1 text-foreground text-sm">{chainName(r.paymentChainId)}</p></div>
+          <div className="col-span-2 sm:col-span-1"><p className={MICRO_LABEL}>HSP</p><p className="mt-1 text-foreground text-sm">{live ? "Live" : "Stand-in (not live)"}</p></div>
+        </div>
+        <p className="mt-4 break-all font-mono text-[11px] text-muted-foreground">{r.knockId}</p>
+      </section>
+      <Panel title="Parties">
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-xs sm:grid-cols-[9rem_1fr]">
           <dt className={MICRO_LABEL}>From (sender)</dt><dd className="break-all font-mono">{r.payer}</dd>
           <dt className={MICRO_LABEL}>Deposit address</dt><dd className="break-all font-mono">{r.depositAddress}</dd>
           <dt className={MICRO_LABEL}>Inbox owner</dt><dd className="break-all font-mono">{r.owner}</dd>

@@ -59,7 +59,7 @@ test("repeated query_payment calls with the same status show once", async () => 
   expect(q.map((s: any) => s.status)).toEqual(["payment-timeout"]);
 });
 
-test("no secrets: no signature, mandate, HSP error text or message; the agent's output and reply only with the token", async () => {
+test("no secrets: no signature, mandate, HSP error text, message or agent triage; status reason only with the token", async () => {
   const m = msg();
   const k = await submittedKnock(h, m);
   await h.runtime.jobs.pollOnce();
@@ -73,7 +73,9 @@ test("no secrets: no signature, mandate, HSP error text or message; the agent's 
   expect(JSON.stringify(withToken)).not.toContain(m);
   expect(JSON.stringify(withToken)).not.toContain("SECRET-HSP-ERROR");
   expect(withToken).toHaveProperty("statusReason");
-  expect(withToken).toHaveProperty("agent");
+  expect(withToken).not.toHaveProperty("agent");
+  const triage = await knockRow(h, k.knockId);
+  for (const t of [triage.agentSummary, triage.agentDraft].filter(Boolean)) expect(JSON.stringify(withToken)).not.toContain(t!);
 });
 
 test("a wrong token is 401, an unknown knock is 404, a malformed ID is 400", async () => {

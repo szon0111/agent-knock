@@ -28,8 +28,8 @@ const CACHE_MAX = 500;
 /**
  * The knock receipt: a public settlement trail, from HSP's own calls and statuses to the KnockBond
  * transactions. It never carries the message, a signature, the payment mandate or HSP error text.
- * With the knock token it adds HSP's status reason, the receiving agent's summary and suggestion,
- * and the reply text.
+ * With the knock token it adds HSP's status reason and the reply text, as GET /knocks/:id does. The
+ * receiving agent's summary, suggestion and draft are the owner's triage and never appear here.
  */
 export class ReceiptService {
   private logCache = new Map<string, { at: number; final: boolean; events: ReceiptChainEvent[] }>();
@@ -92,7 +92,6 @@ export class ReceiptService {
     return {
       ...pub,
       statusReason: row.statusReason,
-      agent: row.agentSuggestion ? { summary: row.agentSummary, suggestion: row.agentSuggestion } : null,
       replyText: replied ? row.replyText : null,
       repliedBy: replied ? row.repliedBy : null,
     };

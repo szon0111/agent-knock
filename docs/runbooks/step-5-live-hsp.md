@@ -55,6 +55,7 @@ The end-to-end run then uses the stand-in on testnet 133, and the README and vid
    3. Add the chain to `shared/deployments.json` with its address, deploy transaction, deploy block and commit. Take them from `contracts/broadcast/Deploy.s.sol/<chainId>/run-latest.json`.
    4. In `fly.toml`, set `PAYMENT_RPC_URL`, `PAYMENT_CONTRACT`, `PUBLIC_PAYMENT_RPC_URL` and `PAYMENT_FROM_BLOCK` to the new values. Then deploy as in step 5.
       **Expected:** `/api/config` shows `"ready":true` with the new `paymentChainId`.
+   - **Result on 2026-12-02:** USDC on chain 133 has no public faucet (Circle FiatToken; only HashKey's minters can mint), so payments moved to Sepolia 11155111, which `get_chain_config` lists with Circle's USDC `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` (`eip3009`). KnockBond on Sepolia: `0x6885c872a716fc0e78821b48985ab895b2ac0b6c`, block 12256655 (commit `934fe50`). Terms stay on chain 133. Switching back needs only the old `fly.toml` values.
 7. **The demo owner's terms.** In `https://agent-knock.fly.dev/inbox`, the owner signs in, sets the deposit to `1.00` USD and the window to `300` seconds, and turns the delegate on.
    **Expected:** `GET /i/<owner>/terms` shows `amountUsd` `100` and `active` `true`.
 8. **The first live knock, for 1 USD**, from a sender wallet that holds HSP's test token. If the protocol is `permit2`, the wallet must have approved Permit2 for that token first.
@@ -74,11 +75,13 @@ The end-to-end run then uses the stand-in on testnet 133, and the README and vid
    - If HSP's authorization ends more than 60 s after the quote, raise the defaults **together**: `DEFAULT_MAX_AUTH_PAST_QUOTE_S` and `DEFAULT_MAX_AUTH_LIFETIME_S` in `agents/sender/src/checks.ts`, and `AUTH_PAST_QUOTE_S` and `AUTH_LIFETIME_S` in `server/src/knockmd.ts`. A test keeps them equal.
    - If the lifetime is longer than the sender's 15-minute wait, `knock.md` must say that a knock gets only one signature (spec 5.1). Never loosen the wait rule.
    - Then repeat step 8.
+   - **Result on 2026-12-02:** HSP sets `validBefore` to `prepare_payment` + 3600 s and `quote_expires_at` to + 300 s. The bounds are now 3360 s and 3660 s (commit `e1cc19e`), so a knock gets one signature only.
 10. **Check attribution.**
     ```bash
     curl -s -H "Authorization: Bearer <knock token>" https://agent-knock.fly.dev/knocks/<knockId>
     ```
     **Expected:** `"attributionVerified": true`. If it is `false`, `HSP_MERCHANT_NAME` (`onchaintom`) differs from HSP's registration; tell the user.
+    - **Result on 2026-12-02, 21:44 KST:** knock `0x4ccd701fc638b5ce4702750cc72cea1cf967be407404b0e3c78778775e67dc33`, 1.000201 USDC on Sepolia, `payment-safe`, `attributionVerified: true`, payment tx `0x545c7a5e24d7a7f326503d5cd2e31379f0de81dc9d49d9018619e58ef3904e90`. The sample sender needs a real terminal for its two prompts; piped input closes them.
 
 ## Contract verification
 

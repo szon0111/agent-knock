@@ -75,9 +75,9 @@ test("two yeses: start, finalize, submit, then status", async () => {
   expect(r.knockToken).toBe("tok");
 });
 
-test("a quote whose authorization lasts an hour is refused before any prompt or signature", async () => {
+test("a quote whose authorization lasts two hours is refused before any prompt or signature", async () => {
   const v = validResponse(fx);
-  const hourAway = Math.floor(Date.now() / 1000) + 3600;
+  const hourAway = Math.floor(Date.now() / 1000) + 7200;
   const client = new FakeClient({ ...v, eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, hourAway) });
   const prompts: string[] = [];
   const err = await run(client, [true, true], prompts).catch((e) => e);

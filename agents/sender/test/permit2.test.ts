@@ -69,7 +69,7 @@ test("the Permit2 recipient (witness.to), token and amount are checked like EIP-
 
 test("a Permit2 deadline past the bounds is refused", async () => {
   const v = validPermit2Response(fx);
-  const hourAway = Math.floor(Date.now() / 1000) + 3600;
+  const hourAway = Math.floor(Date.now() / 1000) + 7200;
   await failsWith({ ...v, eip712: permit2Json(v.depositAddress, "1000000", fx.token, hourAway) }, "authorization_too_long");
 });
 

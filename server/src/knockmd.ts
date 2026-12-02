@@ -2,8 +2,8 @@ import { MAX_MESSAGE_CHARS, PERMIT2_ADDRESS } from "@agent-knock/shared";
 import type { ApiConfig } from "./runtime";
 
 /** Must equal DEFAULT_MAX_AUTH_PAST_QUOTE_S / DEFAULT_MAX_AUTH_LIFETIME_S in agents/sender/src/checks.ts (a test pins it). */
-export const AUTH_PAST_QUOTE_S = 60;
-export const AUTH_LIFETIME_S = 600;
+export const AUTH_PAST_QUOTE_S = 3360;
+export const AUTH_LIFETIME_S = 3660;
 /** Must equal DEFAULT_CAP_PCT in agents/sender/src/checks.ts: refuse a total more than this % above the deposit. */
 export const QUOTE_CAP_PCT = 10;
 

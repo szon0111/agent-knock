@@ -84,19 +84,26 @@ test("typed data for a different chain is refused (A1)", async () => {
   await failsWith({ ...v, eip712: { ...other, domain: noChain } }, "eip712_chain");
 });
 
-test("the authorization bounds are options: a 30-minute HSP authorization passes when the bounds allow it", async () => {
+test("the authorization bounds are options: a 2-hour authorization passes when the bounds allow it", async () => {
   const v = validResponse(fx);
-  const halfHour = Math.floor(Date.now() / 1000) + 1800;
-  const r = { ...v, quoteExpiresAt: new Date(halfHour * 1000).toISOString(), eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, halfHour) };
-  await failsWith(r, "authorization_too_long"); // default bounds: 10 minutes
-  await checkStart(r, { owner: owner.address, payer: payer.address, message: MESSAGE, pinned: { contract: fx.bond, chainId: 31337, token: fx.token }, chain: reader, maxAuthPastQuoteS: 60, maxAuthLifetimeS: 3600 });
+  const twoHours = Math.floor(Date.now() / 1000) + 7200;
+  const r = { ...v, quoteExpiresAt: new Date(twoHours * 1000).toISOString(), eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, twoHours) };
+  await failsWith(r, "authorization_too_long"); // default bounds: 3660 s
+  await checkStart(r, { owner: owner.address, payer: payer.address, message: MESSAGE, pinned: { contract: fx.bond, chainId: 31337, token: fx.token }, chain: reader, maxAuthPastQuoteS: 60, maxAuthLifetimeS: 7300 });
 });
 
-test("an authorization that outlives the quote, or lasts over 10 minutes, is refused before signing", async () => {
+test("the live HSP shape passes the defaults: a 5-minute quote and an authorization that ends 1 hour after prepare", async () => {
   const v = validResponse(fx);
-  const hourAway = Math.floor(Date.now() / 1000) + 3600;
-  await failsWith({ ...v, eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, hourAway) }, "authorization_too_long");
-  const farQuote = { ...v, quoteExpiresAt: new Date(hourAway * 1000).toISOString() };
-  await failsWith({ ...farQuote, eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, hourAway) }, "authorization_too_long");
+  const now = Math.floor(Date.now() / 1000);
+  const r = { ...v, quoteExpiresAt: new Date((now + 300) * 1000).toISOString(), eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, now + 3600) };
+  await checkStart(r, { owner: owner.address, payer: payer.address, message: MESSAGE, pinned: { contract: fx.bond, chainId: 31337, token: fx.token }, chain: reader });
+});
+
+test("an authorization that outlives the quote, or lasts over the lifetime bound, is refused before signing", async () => {
+  const v = validResponse(fx);
+  const twoHours = Math.floor(Date.now() / 1000) + 7200;
+  await failsWith({ ...v, eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, twoHours) }, "authorization_too_long");
+  const farQuote = { ...v, quoteExpiresAt: new Date(twoHours * 1000).toISOString() };
+  await failsWith({ ...farQuote, eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, twoHours) }, "authorization_too_long");
   await failsWith({ ...v, quoteExpiresAt: null }, "authorization_too_long");
 });

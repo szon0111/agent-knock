@@ -18,12 +18,13 @@ export interface Pinned {
 /** Default quote cap: refuse a total more than 10% above the deposit (A1). */
 export const DEFAULT_CAP_PCT = 10;
 /**
- * Default bounds: an authorization may end at most 60 s after its quote, and at most 10 minutes from now.
- * They are options because no live HSP quote has been seen yet: on the first live quote (step 5),
- * record validBefore - quote_expires_at and set MAX_AUTH_PAST_QUOTE_S / MAX_AUTH_LIFETIME_S from it.
+ * Default bounds, from the first live HSP quote (2026-12-02, Sepolia USDC): HSP sets validBefore to
+ * prepare_payment + 3600 s and quote_expires_at to prepare_payment + 300 s, so an authorization ends
+ * 3300 s after its quote and 3600 s from now. Each bound adds 60 s of margin. Because this is longer
+ * than the 15-minute wait for an old authorization to lapse, a knock gets one signature only (spec 5.1).
  */
-export const DEFAULT_MAX_AUTH_PAST_QUOTE_S = 60;
-export const DEFAULT_MAX_AUTH_LIFETIME_S = 600;
+export const DEFAULT_MAX_AUTH_PAST_QUOTE_S = 3360;
+export const DEFAULT_MAX_AUTH_LIFETIME_S = 3660;
 
 export class SenderCheckError extends Error {
   constructor(readonly check: string, message: string) {

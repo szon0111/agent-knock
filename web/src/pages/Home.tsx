@@ -1,6 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useApp } from "../app/context";
+import type { Stats } from "../api/types";
+import { chainName } from "../chain/chains";
+import { formatToken } from "../ui/format";
 
 const VIDEO_URL = import.meta.env.VITE_VIDEO_URL as string | undefined;
 
@@ -94,6 +98,59 @@ const DOCS = [
   { label: "Service health", href: "/api/health" },
 ];
 
+const OUTCOME_TEXT: Record<string, { text: string; tone: string }> = {
+  replied: { text: "Replied, refunded", tone: "text-status-ok-text" },
+  expired: { text: "Silence, refunded", tone: "text-status-ok-text" },
+  junked: { text: "Junk, kept by the owner", tone: "text-status-warn-text" },
+  held: { text: "Held, awaiting the owner", tone: "text-primary" },
+};
+
+const minSec = (s: number) => `${Math.floor(s / 60)} min ${s % 60} s`;
+
+/** The latest knocks settled through HSP, from GET /api/stats. Each row links to its public receipt. */
+function Ledger({ s }: { s: Stats }) {
+  const n = s.settled;
+  return (
+    <div className="rounded-xl border border-border bg-card">
+      <p className="border-border border-b px-5 py-4 text-[14px] text-foreground leading-relaxed">
+        {n} {n === 1 ? "knock" : "knocks"} settled through {s.hspMode === "live" ? "live HSP" : "the HSP stand-in"} on {chainName(s.paymentChainId)}:{" "}
+        <span className="text-muted-foreground">{s.refunded} refunded, {s.forfeited} kept by the owner{s.held ? `, ${s.held} awaiting the owner` : ""}.</span>
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="text-[12px] text-muted-foreground">
+            <tr className="border-border border-b">
+              <th className="px-5 py-2 font-normal">Outcome</th>
+              <th className="px-3 py-2 font-normal">Deposit</th>
+              <th className="px-3 py-2 font-normal">Settled by HSP in</th>
+              <th className="px-3 py-2 font-normal">Attribution</th>
+              <th className="px-5 py-2 font-normal"><span className="sr-only">Receipt</span></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {s.latest.map((k) => {
+              const o = OUTCOME_TEXT[k.state] ?? { text: k.state, tone: "text-foreground" };
+              return (
+                <tr key={k.knockId}>
+                  <td className={cn("whitespace-nowrap px-5 py-2.5", o.tone)}>{o.text}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 font-money">
+                    {s.decimals !== null ? `${formatToken(k.amount, s.decimals)} ${s.symbol ?? ""}` : k.amount}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2.5 font-money">{k.settleSeconds !== null ? minSec(k.settleSeconds) : "not yet"}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5">{k.attributionVerified ? "verified" : "not verified"}</td>
+                  <td className="whitespace-nowrap px-5 py-2.5 text-right">
+                    <a className="font-medium text-primary hover:underline" href={`/k/${k.knockId}`}>Receipt</a>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 const short = (hash: string) => `${hash.slice(0, 8)}…${hash.slice(-4)}`;
 
 function ProofCard() {
@@ -129,8 +186,9 @@ function ProofCard() {
 }
 
 export function Home() {
-  const { cfg } = useApp();
+  const { cfg, api } = useApp();
   const live = cfg.hspMode === "live";
+  const stats = useQuery({ queryKey: ["stats"], queryFn: () => api.stats(), retry: false, refetchInterval: 30_000 });
   return (
     <div className="space-y-16 md:space-y-20">
       <section className="pt-2 md:pt-8">
@@ -161,7 +219,7 @@ export function Home() {
           <h2 className="font-semibold text-[20px] text-foreground">Live on HSP</h2>
           <p className="mt-2 text-[13.5px] text-muted-foreground leading-relaxed">Every knock has a public receipt, from HSP's first call to the last on-chain transaction.</p>
         </div>
-        <ProofCard />
+        {stats.data && stats.data.settled > 0 ? <Ledger s={stats.data} /> : <ProofCard />}
       </section>
 
       {VIDEO_URL ? (

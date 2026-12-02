@@ -1,5 +1,5 @@
 import type {
-  ApiConfig, DelegateBody, InboxResponse, JunkBody, KnockView, NonceResponse, Receipt,
+  ApiConfig, DelegateBody, InboxResponse, JunkBody, KnockView, NonceResponse, Receipt, Stats,
   RelayResponse, ReplyBody, TermsBody, TermsResponse, VerifyResponse, Hex,
 } from "./types";
 
@@ -84,6 +84,7 @@ export function createApi(fetcher: Fetcher = (i, n) => fetch(i, n), base = "") {
       normalizeConfig(await call<Partial<ApiConfig>>("GET", "/api/config", { okStatuses: [503] })),
     terms: (owner: string) => call<TermsResponse>("GET", `/i/${enc(owner)}/terms`),
     knock: (id: string, token?: string) => call<KnockView>("GET", `/knocks/${enc(id)}`, { token }),
+    stats: () => call<Stats>("GET", "/api/stats"),
     receipt: (id: string, token?: string) => call<Receipt>("GET", `/api/receipts/${enc(id)}`, { token }),
     authNonce: () => call<NonceResponse>("GET", "/auth/nonce"),
     authVerify: (message: string, signature: Hex) =>

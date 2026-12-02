@@ -48,6 +48,28 @@ function receipt(over: Record<string, unknown> = {}) {
   } as never;
 }
 
+describe("Home ledger", () => {
+  test("shows the live counts and the latest settled knocks with receipt links", async () => {
+    renderWith(<Home />, {
+      api: {
+        stats: async () => ({
+          hspMode: "live", paymentChainId: 11155111, decimals: 6, symbol: "USDC", settled: 3, refunded: 2, forfeited: 1, held: 0,
+          latest: [
+            { knockId: "0xaa", state: "junked", amount: "1000201", attributionVerified: true, deliveredAt: at(210), settleSeconds: 210 },
+            { knockId: "0xbb", state: "expired", amount: "1000201", attributionVerified: true, deliveredAt: at(217), settleSeconds: 217 },
+          ],
+        }) as never,
+      },
+    });
+    expect(await screen.findByText(/3 knocks settled through live HSP/i)).toBeTruthy();
+    expect(screen.getByText(/2 refunded, 1 kept by the owner/i)).toBeTruthy();
+    const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain("/k/0xaa");
+    expect(hrefs).toContain("/k/0xbb");
+    expect(screen.getByText("3 min 30 s")).toBeTruthy();
+  });
+});
+
 describe("KnockPage (the knock receipt)", () => {
   test("shows HSP's steps, the payment, attribution and each transaction with an explorer link", async () => {
     renderWith(<KnockPage id="0xk1" />, { api: { receipt: async () => receipt() } });
@@ -128,6 +150,7 @@ describe("OwnerPage", () => {
     });
     expect(await screen.findByText("$1.00")).toBeTruthy();
     expect(screen.getByText("72 hours")).toBeTruthy();
+    expect(screen.getByTestId("knock-instruction").textContent).toContain(`/knock.md and follow it to deliver one message to the Agent Knock inbox ${OWNER}`);
     fireEvent.change(screen.getByLabelText(/sender address/i), { target: { value: PAYER } });
     fireEvent.click(screen.getByRole("button", { name: /look up/i }));
     expect(await screen.findByText(/replied 2/i)).toBeTruthy();

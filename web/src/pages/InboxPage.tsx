@@ -72,7 +72,14 @@ export function InboxPage() {
     <div className="space-y-5">
       <PageHeader
         title="Your inbox"
-        subtitle={<span className="break-all font-mono text-xs">{data.owner}</span>}
+        subtitle={
+          <span className="block">
+            <span className="break-all font-mono text-xs">{data.owner}</span>
+            <span className="mt-1 block text-xs">
+              Your public knock link: <a className="text-primary hover:underline" href={`/i/${data.owner}`}>/i/{data.owner.slice(0, 6)}…{data.owner.slice(-4)}</a>
+            </span>
+          </span>
+        }
         actions={
           <Button type="button" variant="outline" onClick={signOut}>
             Sign out

@@ -180,3 +180,23 @@ export interface Receipt {
   replyText?: string | null;
   repliedBy?: string | null;
 }
+
+/** GET /api/stats: knocks settled through HSP (opened on-chain). Never the message or the payer. */
+export interface Stats {
+  hspMode: HspMode;
+  paymentChainId: number | null;
+  decimals: number | null;
+  symbol: string | null;
+  settled: number;
+  refunded: number;
+  forfeited: number;
+  held: number;
+  latest: {
+    knockId: Hex;
+    state: KnockState;
+    amount: string;
+    attributionVerified: boolean | null;
+    deliveredAt: string | null;
+    settleSeconds: number | null;
+  }[];
+}

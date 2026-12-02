@@ -1,4 +1,3 @@
-import { Power, PowerOff } from "lucide-react";
 import { useState } from "react";
 import type { Address } from "viem";
 import { MICRO_LABEL, Panel, StatusPill } from "@/components/portal";
@@ -47,7 +46,6 @@ export function DelegateSwitch(
         {delegateAddress ? null : <p className="text-status-warn-text text-sm">Delegate not configured on this server</p>}
         <p className="text-sm">Now: {on ? "on" : "off"}.</p>
         <Button type="button" variant={on ? "outline" : "default"} disabled={busy || !delegateAddress} onClick={toggle}>
-          {on ? <PowerOff /> : <Power />}
           {on ? "Turn off" : "Turn on"}
         </Button>
         <OutcomeText outcome={status} />

@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Inbox, LockKeyhole, LogIn, LogOut } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, LoadingState, Notice, PageHeader, Panel } from "@/components/portal";
 import { Button } from "@/components/ui/button";
@@ -54,12 +53,8 @@ export function InboxPage() {
         {signedOut ? (
           <Panel className="mx-auto max-w-md">
             <div className="flex flex-col items-center gap-4 py-6 text-center">
-              <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <LockKeyhole className="size-[18px]" strokeWidth={1.9} />
-              </span>
               <p className="text-pretty text-muted-foreground text-sm">Sign in with the wallet that owns this inbox.</p>
               <Button type="button" onClick={connectAndSignIn}>
-                <LogIn />
                 Sign in
               </Button>
             </div>
@@ -80,7 +75,6 @@ export function InboxPage() {
         subtitle={<span className="break-all font-mono text-xs">{data.owner}</span>}
         actions={
           <Button type="button" variant="outline" onClick={signOut}>
-            <LogOut />
             Sign out
           </Button>
         }
@@ -91,7 +85,7 @@ export function InboxPage() {
         <NoteForm initial={data.note} />
       </div>
       <Panel title="Knocks" subtitle={data.knocks.length > 0 ? `${data.knocks.length} in this inbox` : undefined}>
-        {data.knocks.length === 0 ? <EmptyState icon={<Inbox className="size-[18px]" />}>No knocks yet.</EmptyState> : (
+        {data.knocks.length === 0 ? <EmptyState>No knocks yet. When an agent pays to reach you, its message appears here.</EmptyState> : (
           <ul className="space-y-3">
             {data.knocks.map((k) => <KnockCard key={k.knockId} k={k} owner={data.owner} wallet={wallet} onDone={refresh} />)}
           </ul>

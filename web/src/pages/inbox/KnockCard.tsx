@@ -1,4 +1,3 @@
-import { Ban, Bot, ReceiptText, Reply } from "lucide-react";
 import { useState } from "react";
 import type { Address } from "viem";
 import { MICRO_LABEL, StatusPill } from "@/components/portal";
@@ -44,7 +43,7 @@ export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: 
   const junk = () => run("Marked as junk. The deposit is yours.", async () => api.junk(k.knockId, await signJunk(wallet, cfg, { knockId: k.knockId, owner })));
 
   return (
-    <li className="space-y-4 rounded-xl border border-border bg-card p-4 transition-shadow duration-150 hover:shadow-[0_6px_20px_-12px_rgb(30_50_120/0.25)] sm:p-5">
+    <li className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-baseline gap-1.5">
@@ -64,9 +63,7 @@ export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: 
       </div>
       {k.summary || k.suggestion ? (
         <div className="rounded-lg border border-border bg-muted/40 p-3">
-          <p className="flex items-center gap-1.5 font-semibold text-[10px] text-muted-foreground uppercase tracking-[0.8px]">
-            <Bot aria-hidden className="size-3.5" strokeWidth={1.9} /> Your receiving agent
-          </p>
+          <p className="text-muted-foreground text-xs">Your receiving agent</p>
           {k.summary ? <p className="mt-1.5 font-semibold text-[14.5px] text-foreground leading-snug">{k.summary}</p> : null}
           {k.suggestion ? (
             <p className="mt-2 flex items-center gap-1.5 text-muted-foreground text-xs">
@@ -95,11 +92,9 @@ export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: 
           </label>
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={busy || text.length === 0} onClick={reply}>
-              <Reply />
               Reply and refund
             </Button>
             <Button type="button" variant="destructive" disabled={busy} onClick={junk}>
-              <Ban />
               Junk (keep the deposit)
             </Button>
           </div>
@@ -107,8 +102,8 @@ export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: 
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <OutcomeText outcome={status} />
-        <a href={`/k/${k.knockId}`} className="ml-auto inline-flex items-center gap-1 font-medium text-[12.5px] text-primary hover:underline">
-          <ReceiptText aria-hidden className="size-3.5" /> Receipt
+        <a href={`/k/${k.knockId}`} className="ml-auto font-medium text-[12.5px] text-primary hover:underline">
+          Receipt
         </a>
       </div>
     </li>

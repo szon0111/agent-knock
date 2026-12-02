@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { Address } from "viem";
 import { MICRO_LABEL, Panel, StatusPill } from "@/components/portal";
@@ -71,7 +70,6 @@ export function TermsForm({ owner, wallet }: { owner: Address; wallet: Wallet })
           <input type="checkbox" className="size-4 accent-primary" checked={active} onChange={(e) => setActive(e.target.checked)} /> Open for knocks
         </label>
         <Button type="submit" disabled={busy}>
-          <Send />
           Publish terms
         </Button>
       </form>

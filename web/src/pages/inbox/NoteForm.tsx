@@ -1,4 +1,3 @@
-import { Save } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Panel } from "@/components/portal";
 import { Button } from "@/components/ui/button";
@@ -29,7 +28,6 @@ export function NoteForm({ initial }: { initial: string }) {
           <textarea className={TEXT_AREA} maxLength={500} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
         <Button type="submit">
-          <Save />
           Save note
         </Button>
         <OutcomeText outcome={status} />

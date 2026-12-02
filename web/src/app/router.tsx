@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, useParams } from "@tanstack/react-router";
-import { DoorOpen, FileText, Home as HomeIcon, Inbox, type LucideIcon } from "lucide-react";
+import { FileText, Home as HomeIcon, Inbox, type LucideIcon } from "lucide-react";
 import { chainName } from "../chain/chains";
 import { FOCUS_RING } from "@/components/portal";
 import { buttonVariants } from "@/components/ui/button";
@@ -28,9 +28,6 @@ const RAIL_ITEM = cn(
 function Brand() {
   return (
     <Link to="/" className={cn("flex shrink-0 items-center gap-2 rounded-lg px-1 md:px-2.5", FOCUS_RING)}>
-      <span className="flex size-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-ring text-primary-foreground shadow-sm">
-        <DoorOpen aria-hidden className="size-4" strokeWidth={2.1} />
-      </span>
       <span className="whitespace-nowrap font-semibold text-[17px] text-foreground tracking-[-0.01em]">Agent Knock</span>
       <span className="rounded-[5px] bg-primary/10 px-1.5 py-[3px] font-bold text-[9px] text-primary tracking-[0.8px]">TESTNET</span>
     </Link>
@@ -79,14 +76,11 @@ function NetworkStatus() {
   const { cfg } = useApp();
   const live = cfg.hspMode === "live";
   return (
-    <div className="absolute inset-x-3.5 bottom-5 space-y-2 rounded-xl border border-border bg-muted/60 p-3 text-[11.5px]">
-      <p className="flex items-center gap-1.5 font-semibold text-foreground">
-        <span className={cn("size-1.5 rounded-full", cfg.ready ? (live ? "bg-status-ok" : "bg-status-warn") : "bg-destructive")} />
-        {cfg.ready ? (live ? "HSP live" : "HSP stand-in") : "Not ready"}
-      </p>
-      <p className="text-muted-foreground leading-snug">Payments on {chainName(cfg.paymentChainId)}</p>
-      <p className="text-muted-foreground leading-snug">Terms on {chainName(cfg.termsChainId)}</p>
-    </div>
+    <dl className="absolute inset-x-6 bottom-6 space-y-1 text-[11.5px] leading-snug">
+      <div className="flex justify-between gap-2"><dt className="text-muted-foreground">HSP</dt><dd className="text-foreground">{cfg.ready ? (live ? "live" : "stand-in") : "not ready"}</dd></div>
+      <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Payments</dt><dd className="text-foreground">{chainName(cfg.paymentChainId)}</dd></div>
+      <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Terms</dt><dd className="text-foreground">{chainName(cfg.termsChainId)}</dd></div>
+    </dl>
   );
 }
 

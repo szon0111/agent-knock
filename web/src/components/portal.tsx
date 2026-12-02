@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-export const MICRO_LABEL = "font-semibold text-[10px] text-muted-foreground uppercase tracking-[0.6px]";
+export const MICRO_LABEL = "text-[12px] text-muted-foreground";
 
 export const TEXT_INPUT =
   "h-11 w-full rounded-lg border border-border bg-background px-3 text-foreground text-sm outline-none transition-[border-color] duration-150 ease-out placeholder:text-muted-foreground/40 focus:border-primary sm:h-9";

@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, CircleDashed, ExternalLink, ShieldCheck, XCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { LoadingState, MICRO_LABEL, Notice, Panel, Spinner, StatusPill } from "@/components/portal";
 import { useApp } from "../app/context";
@@ -37,9 +36,8 @@ function TxLink({ chainId, hash }: { chainId: number | null; hash: string }) {
   const short = `${hash.slice(0, 10)}…${hash.slice(-4)}`;
   if (!href) return <span className="font-mono text-muted-foreground text-xs">{short}</span>;
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-primary text-xs hover:underline">
+    <a href={href} target="_blank" rel="noreferrer" className="font-mono text-primary text-xs hover:underline">
       {short} on {chainName(chainId)}
-      <ExternalLink aria-hidden className="size-3" />
     </a>
   );
 }
@@ -47,9 +45,9 @@ function TxLink({ chainId, hash }: { chainId: number | null; hash: string }) {
 function Step({ state, title, tool, time, children }: {
   state: "done" | "failed" | "waiting"; title: ReactNode; tool?: string; time?: string; children?: ReactNode;
 }) {
-  const icon = state === "done"
-    ? <CheckCircle2 aria-hidden className="size-4 text-status-ok-text" />
-    : state === "failed" ? <XCircle aria-hidden className="size-4 text-destructive" /> : <Spinner className="size-4" />;
+  const icon = state === "waiting"
+    ? <Spinner className="size-4" />
+    : <span aria-hidden className="flex size-4 items-center justify-center"><span className={state === "done" ? "size-2 rounded-full bg-status-ok" : "size-2 rounded-full bg-destructive"} /></span>;
   return (
     <li className="relative flex gap-3 pb-4 last:pb-0">
       <span className="relative z-10 mt-0.5 shrink-0 rounded-full bg-card">{icon}</span>
@@ -67,7 +65,7 @@ function Step({ state, title, tool, time, children }: {
 
 function Act({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
-    <Panel title={<span className="flex items-center gap-2"><span className={MICRO_LABEL}>{n}</span>{title}</span>}>
+    <Panel title={<span className="flex items-baseline gap-2"><span className="font-money text-muted-foreground">{n}.</span>{title}</span>}>
       <ol className="relative before:absolute before:top-2 before:bottom-2 before:left-[7.5px] before:w-px before:bg-border">{children}</ol>
     </Panel>
   );
@@ -108,9 +106,9 @@ function ReceiptView({ r }: { r: Receipt }) {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-16px_rgb(30_50_120/0.25)] sm:p-7">
+      <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="font-semibold text-[11px] text-primary uppercase tracking-[1.2px]">Knock receipt</p>
+          <h1 className="font-semibold text-[15px] text-foreground">Knock receipt</h1>
           <StatusPill tone={stateTone(r.state)}>{r.state}</StatusPill>
         </div>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
@@ -119,9 +117,7 @@ function ReceiptView({ r }: { r: Receipt }) {
             <p className={`mt-3 font-semibold text-[17px] ${headline(r).tone}`}>{headline(r).text}</p>
           </div>
           {r.attributionVerified ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-status-ok/10 px-3 py-1 font-semibold text-status-ok-text text-xs">
-              <ShieldCheck aria-hidden className="size-4" /> Attribution verified by HSP
-            </span>
+            <span className="text-status-ok-text text-xs">Attribution verified by HSP</span>
           ) : null}
         </div>
         <div className="mt-5 grid grid-cols-2 gap-3 border-border border-t pt-4 text-xs sm:grid-cols-3">
@@ -181,7 +177,7 @@ function ReceiptView({ r }: { r: Receipt }) {
         ) : r.chain === null ? null : opened ? (
           <Step state="waiting" title="Waiting for a reply, a junk mark or the deadline" />
         ) : (
-          <li className="flex gap-3 text-muted-foreground text-sm"><CircleDashed aria-hidden className="size-4" /> Not yet.</li>
+          <li className="text-muted-foreground text-sm">Not yet.</li>
         )}
         {r.replyText != null ? (
           <p data-testid="reply-text" className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-sm">{r.replyText}</p>

@@ -1,4 +1,3 @@
-import { CheckCircle2, ExternalLink } from "lucide-react";
 import type { Tone } from "@/components/portal";
 import { chainName, explorerTx } from "../chain/chains";
 import { cn } from "@/lib/utils";
@@ -41,13 +40,11 @@ export function OutcomeText({ outcome, className }: { outcome: Outcome; classNam
         className,
       )}
     >
-      <CheckCircle2 aria-hidden className="size-4 shrink-0" />
       <span>{outcome.text}</span>
       {short ? (
         href ? (
-          <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[12px] text-primary hover:underline">
+          <a href={href} target="_blank" rel="noreferrer" className="font-mono text-[12px] text-primary hover:underline">
             {short} on {chainName(outcome.chainId ?? null)}
-            <ExternalLink aria-hidden className="size-3" />
           </a>
         ) : (
           <span className="font-mono text-[12px] text-muted-foreground">{short}</span>

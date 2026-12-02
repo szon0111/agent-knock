@@ -107,3 +107,13 @@ test("an authorization that outlives the quote, or lasts over the lifetime bound
   await failsWith({ ...farQuote, eip712: transferJson(payer.address, v.depositAddress, "1000000", fx.token, twoHours) }, "authorization_too_long");
   await failsWith({ ...v, quoteExpiresAt: null }, "authorization_too_long");
 });
+
+test("a stake: the amount must equal the stake you asked for, and the stake must not be below the terms", async () => {
+  const staked = validResponse(fx, owner.address, 5_000_000n);
+  await checkStart(staked, { ...ctx(), stakeUsd: 500n });
+  // The server quietly charges the stake when you asked for none, or charges another stake: refused.
+  await expect(checkStart(staked, ctx())).rejects.toThrow("amount");
+  await expect(checkStart(staked, { ...ctx(), stakeUsd: 400n })).rejects.toThrow("amount");
+  // Asking for less than the inbox's minimum is refused before anything else.
+  await expect(checkStart(validResponse(fx), { ...ctx(), stakeUsd: 50n })).rejects.toThrow("stake_below_terms");
+});

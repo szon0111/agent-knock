@@ -26,6 +26,7 @@ const { values } = parseArgs({
     wait: { type: "boolean", default: false },
     knock: { type: "string" },
     followup: { type: "string" },
+    stake: { type: "string" },
   },
 });
 if (values.transport !== "http" && values.transport !== "mcp") {
@@ -34,6 +35,16 @@ if (values.transport !== "http" && values.transport !== "mcp") {
 }
 
 const env = process.env;
+
+/** "5" or "5.00" US dollars, as US cents. */
+function usdToCents(v: string): bigint {
+  if (!/^\d+(\.\d{1,2})?$/.test(v)) {
+    console.error("--stake must be US dollars, for example 5 or 5.00");
+    process.exit(2);
+  }
+  const [d, c = ""] = v.split(".");
+  return BigInt(d!) * 100n + BigInt(c.padEnd(2, "0") || "0");
+}
 
 // Follow-up mode: after a reply, send one message in the knock's thread. The knock token comes from
 // KNOCK_TOKEN (the t= value of the receipt link), never from the command line, so it stays out of ps.
@@ -83,6 +94,7 @@ try {
     message: need("--message", values.message),
     prompt: async (q) => /^y(es)?$/i.test((await rl.question(`${q} [y/N] `)).trim()),
     waitForOutcome: values.wait === true,
+    stakeUsd: values.stake !== undefined ? usdToCents(values.stake) : undefined,
     receiptUrl: (id, token) => new URL(`/k/${id}#t=${token}`, server).toString(),
     maxAuthPastQuoteS: env.MAX_AUTH_PAST_QUOTE_S ? Number(env.MAX_AUTH_PAST_QUOTE_S) : undefined,
     maxAuthLifetimeS: env.MAX_AUTH_LIFETIME_S ? Number(env.MAX_AUTH_LIFETIME_S) : undefined,

@@ -45,8 +45,10 @@ export class McpKnockClient implements KnockClient {
     return data as T;
   }
 
-  startKnock(i: { owner: Address; message: string; payer: Address }) {
-    return this.call<StartKnockResponse>("start_knock", { owner: i.owner, message: i.message, payer: i.payer });
+  startKnock(i: { owner: Address; message: string; payer: Address; stakeUsd?: bigint }) {
+    return this.call<StartKnockResponse>("start_knock", {
+      owner: i.owner, message: i.message, payer: i.payer, ...(i.stakeUsd !== undefined ? { stake_usd: Number(i.stakeUsd) } : {}),
+    });
   }
   finalize(knockId: Hex, token: string, signature: Hex) {
     return this.call<unknown>("finalize_knock", { knock_id: knockId, knock_token: token, signature });

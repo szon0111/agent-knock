@@ -108,6 +108,21 @@ describe("InboxPage", () => {
     await waitFor(() => expect(calls).toContainEqual(["close", KID]));
   });
 
+  test("held knocks are listed by stake, biggest first, with the multiple of the minimum", async () => {
+    const base = inbox().knocks[0]!;
+    const k = (id: string, amount: string) => ({ ...base, knockId: id as `0x${string}`, amount, floorAmount: "1000000", message: `msg ${id}` });
+    renderWith(<InboxPage />, {
+      wallet: wallet().w,
+      api: { inbox: async () => inbox({ knocks: [k("0x01", "1000000"), k("0x02", "5000000"), k("0x03", "2500000")] }), terms: termsApi },
+    });
+    await screen.findByTestId("message-0x02");
+    const order = [...document.querySelectorAll("[data-testid^='message-']")].map((e) => e.getAttribute("data-testid"));
+    expect(order).toEqual(["message-0x02", "message-0x03", "message-0x01"]);
+    expect(screen.getByText("5× the minimum")).toBeTruthy();
+    expect(screen.getByText("2.5× the minimum")).toBeTruthy();
+    expect(screen.queryByText("1× the minimum")).toBeNull();
+  });
+
   test("each knock links to its receipt", async () => {
     renderWith(<InboxPage />, { wallet: wallet().w, api: { inbox: async () => inbox(), terms: termsApi } });
     const link = await screen.findByRole("link", { name: /receipt/i });

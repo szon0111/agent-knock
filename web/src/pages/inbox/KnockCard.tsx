@@ -20,6 +20,16 @@ function fate(k: InboxKnock): string {
   return `Reply by ${formatUnix(k.replyBy)}`;
 }
 
+/** "5× the minimum" when the sender staked more than the inbox's minimum. */
+function stakeLabel(k: InboxKnock): string | null {
+  if (!k.floorAmount) return null;
+  const a = BigInt(k.amount);
+  const f = BigInt(k.floorAmount);
+  if (f <= 0n || a <= f) return null;
+  const tenths = Number((a * 10n) / f);
+  return `${tenths % 10 === 0 ? tenths / 10 : (tenths / 10).toFixed(1)}× the minimum`;
+}
+
 export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: Address; wallet: Wallet; onDone: () => void }) {
   const { api, cfg } = useApp();
   const [text, setText] = useState(k.draft ?? "");
@@ -52,6 +62,7 @@ export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: 
               {cfg.decimals !== null ? formatToken(k.amount, cfg.decimals) : k.amount}
             </span>
             <span className="text-muted-foreground text-sm">deposit</span>
+            {stakeLabel(k) ? <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 font-medium text-[11.5px] text-primary">{stakeLabel(k)}</span> : null}
           </p>
           <p className="mt-1.5 font-mono text-muted-foreground text-xs" title={k.payer}>
             from {k.payer.slice(0, 6)}…{k.payer.slice(-4)}

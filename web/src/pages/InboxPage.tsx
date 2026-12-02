@@ -3,6 +3,7 @@ import { useState } from "react";
 import { EmptyState, LoadingState, Notice, PageHeader, Panel } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "../api/client";
+import type { InboxKnock } from "../api/types";
 import { useApp } from "../app/context";
 import { signIn } from "../sign/siwe";
 import { NotReady } from "../ui/Banner";
@@ -11,6 +12,12 @@ import { messageOf } from "./inbox/errors";
 import { KnockCard } from "./inbox/KnockCard";
 import { NoteForm } from "./inbox/NoteForm";
 import { TermsForm } from "./inbox/TermsForm";
+
+/** Held knocks first, the biggest stake first; then the rest, newest first (the server's order). */
+function byStake(knocks: InboxKnock[]): InboxKnock[] {
+  const held = knocks.filter((k) => k.state === "held").sort((a, b) => (BigInt(b.amount) > BigInt(a.amount) ? 1 : BigInt(b.amount) < BigInt(a.amount) ? -1 : 0));
+  return [...held, ...knocks.filter((k) => k.state !== "held")];
+}
 
 export function InboxPage() {
   const { api, cfg, wallet } = useApp();
@@ -94,7 +101,7 @@ export function InboxPage() {
       <Panel title="Knocks" subtitle={data.knocks.length > 0 ? `${data.knocks.length} in this inbox` : undefined}>
         {data.knocks.length === 0 ? <EmptyState>No knocks yet. When an agent pays to reach you, its message appears here.</EmptyState> : (
           <ul className="space-y-3">
-            {data.knocks.map((k) => <KnockCard key={k.knockId} k={k} owner={data.owner} wallet={wallet} onDone={refresh} />)}
+            {byStake(data.knocks).map((k) => <KnockCard key={k.knockId} k={k} owner={data.owner} wallet={wallet} onDone={refresh} />)}
           </ul>
         )}
       </Panel>

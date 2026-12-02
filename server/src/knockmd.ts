@@ -63,7 +63,7 @@ On the payment token (EIP-3009 only; not every token has it):
 ## The two rules
 
 1. **Check before you sign.**
-   - **The knock inputs** (fields of the start response): \`owner\` is the inbox you meant; \`payer\` is your own address; \`token\` is your pinned token; \`amount\` equals the terms' deposit in token units (amount = amountUsd × 10^(decimals − 2)); \`replyWindow\` equals the terms' reply window; \`messageHash\` is keccak256 of your exact message bytes.
+   - **The knock inputs** (fields of the start response): \`owner\` is the inbox you meant; \`payer\` is your own address; \`token\` is your pinned token; \`amount\` equals the deposit you chose in token units: the terms' \`amountUsd\`, or your stake if you sent one (amount = cents × 10^(decimals − 2)), never more; \`replyWindow\` equals the terms' reply window; \`messageHash\` is keccak256 of your exact message bytes.
    - **The knock ID and the deposit address:** call \`knockIdOf\` with those inputs and the returned \`nonce\`, then \`depositAddress\` with the result, both on your pinned KnockBond. They must equal \`knockId\` and \`depositAddress\` from the server.
    - **Then check the EIP-712 data itself** (\`eip712\`, an EIP-3009 \`TransferWithAuthorization\`): the recipient (\`to\`) is that deposit address; \`from\` is your payer address; the value equals \`tokenTotalRaw\`; the domain chain ID is the pinned chain; the token is your pinned token (the domain's \`verifyingContract\`); \`tokenTotalRaw\` is not below the deposit \`amount\` and not more than ${QUOTE_CAP_PCT}% above the deposit.
    - **If the data is Permit2** (\`PermitWitnessTransferFrom\`): the domain's \`verifyingContract\` must be the canonical Permit2 \`${PERMIT2_ADDRESS}\`, with code on the pinned chain (never an address a server gives you). Then the token is \`permitted.token\` (your pinned token), the amount is \`permitted.amount\` (\`tokenTotalRaw\`), the recipient is \`witness.to\` (the deposit address), and \`deadline\` takes the place of \`validBefore\` in the rules below. Refuse a \`PermitTransferFrom\` without a witness: it does not bind the recipient. The \`spender\` decides where Permit2 sends the tokens, so the spender must equal the Permit2 spender pinned in the project README; refuse otherwise.
@@ -74,7 +74,7 @@ On the payment token (EIP-3009 only; not every token has it):
 
 1. **Read the terms.** \`GET ${origin}/i/{owner}/terms\`
    Response: \`{"owner","amountUsd","replyWindow","active","termsChainId","termsContract","paymentChainId","paymentContract","token","decimals","hspMode"}\`. \`amountUsd\` is in US cents; \`replyWindow\` is in seconds.
-2. **Start a knock.** \`POST ${origin}/i/{owner}/knocks\` with \`{"message": "...", "payer": "0x..."}\`
+2. **Start a knock.** \`POST ${origin}/i/{owner}/knocks\` with \`{"message": "...", "payer": "0x..."}\`, and optionally \`"stakeUsd"\` (see "The stake")
    Response (201): \`{"knockId","state":"quoted","owner","payer","token","amount","replyWindow","messageHash","nonce","depositAddress","contract","chainId","eip712","tokenTotalRaw","quoteExpiresAt","hspMode","knockToken"}\`. Keep \`knockToken\` secret: every later call sends it as \`Authorization: Bearer <knockToken>\`.
 3. **Check, ask, sign.** Apply rule 1, then rule 2. Sign \`eip712\` with your wallet.
 4. **Finalize.** \`POST ${origin}/knocks/{knockId}/finalize\` with \`{"signature": "0x..."}\`
@@ -93,7 +93,7 @@ Connect an MCP client to \`${origin}/mcp\` (Streamable HTTP, no session). The to
 | Tool | Arguments | Same as |
 | --- | --- | --- |
 | \`get_terms\` | \`owner\` | step 1 |
-| \`start_knock\` | \`owner\`, \`message\`, \`payer\` | step 2 |
+| \`start_knock\` | \`owner\`, \`message\`, \`payer\`, \`stake_usd\` (optional) | step 2 |
 | \`finalize_knock\` | \`knock_id\`, \`knock_token\`, \`signature\` | step 4 |
 | \`submit_knock\` | \`knock_id\`, \`knock_token\` | step 5 |
 | \`requote_knock\` | \`knock_id\`, \`knock_token\` | step 6 |
@@ -107,6 +107,10 @@ Connect an MCP client to \`${origin}/mcp\` (Streamable HTTP, no session). The to
 - Never hold two live payment authorizations. Before each signature, refuse an authorization whose \`validBefore\` is more than ${AUTH_PAST_QUOTE_S} seconds after the quote expiry, or more than ${AUTH_LIFETIME_S} seconds from now (the sample sender's \`MAX_AUTH_PAST_QUOTE_S\` and \`MAX_AUTH_LIFETIME_S\`). Before a requote, wait until the payment chain's latest block time is more than 60 seconds past the old \`validBefore\`; if the old authorization was already used, stop: your first payment went through.
 - **If the token does not expose \`authorizationState\`** (the call returns no data or reverts), you cannot check whether the old authorization was used. Then the wait is the only protection: after a requote, do not sign until the payment chain's latest block time is more than 60 seconds past the old \`validBefore\`, so the old authorization can no longer be executed, and never hold two live authorizations. If the state cannot be read for another reason (for example, the RPC fails), stop: do not sign again. The sample sender follows this rule. Before it requotes, it reads \`authorizationState\` and stops if the old authorization was used or if the state cannot be read. If the token has no \`authorizationState\`, it waits (checking every 5 seconds, for at most 15 minutes, then it stops) until the latest block time is more than 60 seconds past the old \`validBefore\`, reads the state again, then requotes and asks again before it signs. For Permit2 it stops if it cannot read the old nonce. It signs at most 3 quotes for one knock.
 - If HSP's authorizations last longer than your wait allows, a knock gets one signature only. Do not loosen the wait to work around it.
+
+## The stake (optional)
+
+The owner's terms are the minimum. To show that your message is worth reading, you may deposit more: send \`"stakeUsd"\` (US cents, a whole number) when you start the knock (MCP: \`stake_usd\`). It must be at least the terms' \`amountUsd\` and at most 100 times it, and never above 5000 (50 USD). A reply or silence returns the whole stake; junk forfeits the whole stake. The owner's inbox lists bigger stakes first. In rule 1, check that \`amount\` equals your stake, not the minimum.
 
 ## After a reply: the thread
 

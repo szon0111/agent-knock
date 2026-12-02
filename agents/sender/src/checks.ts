@@ -43,6 +43,8 @@ export async function checkStart(
   x: {
     owner: Address; payer: Address; message: string; pinned: Pinned; chain: ChainReader; capPct?: number;
     maxAuthPastQuoteS?: number; maxAuthLifetimeS?: number;
+    /** The stake you asked for, in US cents. Absent: you pay the inbox's minimum. */
+    stakeUsd?: bigint;
     /** Clock in milliseconds (injectable for tests). */
     now?: () => number;
   },
@@ -62,8 +64,13 @@ export async function checkStart(
   if (!terms.active) fail("terms_inactive", "the owner's terms are not active");
   if (BigInt(r.replyWindow) !== terms.replyWindow) fail("reply_window", `server says ${r.replyWindow}s; terms say ${terms.replyWindow}s`);
   const decimals = await x.chain.decimals(r.token);
-  const expected = faceAmount(terms.amountUsd, decimals);
-  if (BigInt(r.amount) !== expected) fail("amount", `server says ${r.amount}; terms say ${expected}`);
+  // The deposit is your stake if you chose one, else the inbox's minimum. Either way it must be exactly
+  // what you asked for: a server that charges more than you chose is refused.
+  if (x.stakeUsd !== undefined && x.stakeUsd < terms.amountUsd) {
+    fail("stake_below_terms", `your stake ${x.stakeUsd} US cents is below the inbox's minimum ${terms.amountUsd}`);
+  }
+  const expected = faceAmount(x.stakeUsd ?? terms.amountUsd, decimals);
+  if (BigInt(r.amount) !== expected) fail("amount", `server says ${r.amount}; you asked for ${expected}`);
 
   const id = await x.chain.knockIdOf({
     owner: x.owner, payer: x.payer, token: r.token, amount: expected, replyWindow: terms.replyWindow,

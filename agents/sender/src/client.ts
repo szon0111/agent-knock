@@ -41,7 +41,7 @@ export interface KnockThread {
 
 /** How the sender talks to a knock server: HttpKnockClient or McpKnockClient. */
 export interface KnockClient {
-  startKnock(i: { owner: Address; message: string; payer: Address }): Promise<StartKnockResponse>;
+  startKnock(i: { owner: Address; message: string; payer: Address; stakeUsd?: bigint }): Promise<StartKnockResponse>;
   finalize(knockId: Hex, token: string, signature: Hex): Promise<unknown>;
   submit(knockId: Hex, token: string): Promise<{ state: string; hspStatus: string | null }>;
   requote(knockId: Hex, token: string): Promise<StartKnockResponse>;
@@ -74,8 +74,10 @@ export class HttpKnockClient implements KnockClient {
     return data as T;
   }
 
-  startKnock(i: { owner: Address; message: string; payer: Address }) {
-    return this.call<StartKnockResponse>("POST", `/i/${i.owner}/knocks`, undefined, { message: i.message, payer: i.payer });
+  startKnock(i: { owner: Address; message: string; payer: Address; stakeUsd?: bigint }) {
+    return this.call<StartKnockResponse>("POST", `/i/${i.owner}/knocks`, undefined, {
+      message: i.message, payer: i.payer, ...(i.stakeUsd !== undefined ? { stakeUsd: Number(i.stakeUsd) } : {}),
+    });
   }
   finalize(knockId: Hex, token: string, signature: Hex) {
     return this.call<unknown>("POST", `/knocks/${knockId}/finalize`, token, { signature });

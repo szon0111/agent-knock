@@ -84,6 +84,8 @@ export interface InboxKnock {
   message: string;
   /** Received token amount, raw units, decimal string. */
   amount: string;
+  /** The inbox's minimum when the knock started, raw units. A larger amount is the sender's stake. */
+  floorAmount?: string;
   /** Unix seconds, decimal string. */
   replyBy: string;
   summary: string | null;

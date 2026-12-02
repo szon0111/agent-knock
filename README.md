@@ -24,7 +24,7 @@ Built for the HSK Chain Horizon Hackathon, track "Agent Payments & A2A Settlemen
 ## How it works
 
 1. An owner publishes terms (a deposit in USD and a reply window) with a wallet signature. The server relays it, so the owner needs no fee token. Terms live on HSK Chain.
-2. A sender's agent reads `/knock.md`, starts a knock, recomputes the deposit address from the contract, asks its user, signs HSP's payment, and submits it.
+2. A sender's agent reads `/knock.md`, starts a knock (optionally with a stake above the minimum, to show it is sure its message is worth reading), recomputes the deposit address from the contract, asks its user, signs HSP's payment, and submits it.
 3. HSP pays a per-knock deposit address. The server opens the knock on-chain only after HSP reports `payment-safe`; only then does the owner (or the owner's receiving agent) see the message.
 4. The outcome is decided by signature: a reply refunds the sender, junk forfeits the deposit to the owner (owner's signature only), and silence refunds the sender at the deadline.
 

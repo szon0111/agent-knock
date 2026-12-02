@@ -148,7 +148,7 @@ export function Home() {
               ]}
             />
             <p className="text-[14px] text-muted-foreground">
-              Each owner sets the price in US dollars and a reply window. Each deposit gets its own address, fixed by the knock's terms. The contract has no admin.
+              Each owner sets the minimum in US dollars and a reply window. A sender may stake more to show it is sure its message is worth reading; the whole stake follows the same rule. Each deposit gets its own address, fixed by the knock's terms. The contract has no admin.
             </p>
           </Row>
 

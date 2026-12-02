@@ -31,6 +31,8 @@ export interface RunOptions {
    * `maxOutcomePolls` (default 480, about 2 hours).
    */
   waitForOutcome?: boolean;
+  /** Deposit more than the inbox's minimum: the stake in US cents. Checked like the minimum. */
+  stakeUsd?: bigint;
   outcomePollMs?: number;
   maxOutcomePolls?: number;
   /** The knock receipt page, logged once after submit so the sender can watch the settlement. */
@@ -48,7 +50,7 @@ const MAX_QUOTES = 3;
 /** Start, check, ask, sign, finalize, ask, submit, then wait while the payment is submitted. */
 export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToken: string; status: KnockStatus }> {
   const log = o.log ?? ((line: string) => console.log(line));
-  let r = await o.client.startKnock({ owner: o.owner, message: o.message, payer: o.account.address });
+  let r = await o.client.startKnock({ owner: o.owner, message: o.message, payer: o.account.address, stakeUsd: o.stakeUsd });
   const token = r.knockToken;
   if (!token) throw new Error("the server returned no knock token");
   const knockId = r.knockId;
@@ -100,7 +102,7 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
     if (r.knockId !== knockId) throw new SenderCheckError("knock_id", "the requote changed the knock ID");
     await checkStart(r, {
       owner: o.owner, payer: o.account.address, message: o.message, pinned: o.pinned, chain: o.chain, capPct: o.capPct, now,
-      maxAuthPastQuoteS: o.maxAuthPastQuoteS, maxAuthLifetimeS: o.maxAuthLifetimeS,
+      maxAuthPastQuoteS: o.maxAuthPastQuoteS, maxAuthLifetimeS: o.maxAuthLifetimeS, stakeUsd: o.stakeUsd,
     });
     log(`checked: deposit address ${r.depositAddress} matches the pinned contract for inbox ${r.owner}`);
     const [decimals, symbol] = await Promise.all([o.chain.decimals(r.token), o.chain.symbol(r.token)]);

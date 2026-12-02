@@ -29,15 +29,15 @@ export function transferJson(
 }
 
 /** A correct start response for `owner` (terms 100 cents, 300 s). Pass another address to build one for that owner's knock. */
-export function validResponse(f: Fixture, forOwner: Address = owner.address): StartKnockResponse {
+export function validResponse(f: Fixture, forOwner: Address = owner.address, amount = 1_000_000n): StartKnockResponse {
   const nonce: Hex = `0x${"22".repeat(32)}`;
   const mh = messageHash(MESSAGE);
-  const knockId = knockIdOf({ owner: forOwner, payer: payer.address, token: f.token, amount: 1_000_000n, replyWindow: 300n, messageHash: mh, nonce });
+  const knockId = knockIdOf({ owner: forOwner, payer: payer.address, token: f.token, amount, replyWindow: 300n, messageHash: mh, nonce });
   const dep = depositAddress(f.bond, f.vaultCodeHash, knockId);
   return {
-    knockId, state: "quoted", owner: owner.address, payer: payer.address, token: f.token, amount: "1000000",
+    knockId, state: "quoted", owner: owner.address, payer: payer.address, token: f.token, amount: amount.toString(),
     replyWindow: "300", messageHash: mh, nonce, depositAddress: dep, contract: f.bond, chainId: 31337,
-    eip712: transferJson(payer.address, dep, "1000000", f.token), tokenTotalRaw: "1000000",
+    eip712: transferJson(payer.address, dep, amount.toString(), f.token), tokenTotalRaw: amount.toString(),
     quoteExpiresAt: new Date(quoteEnd() * 1000).toISOString(), hspMode: "standin", knockToken: "tok",
   };
 }

@@ -68,7 +68,8 @@ test("knock.md gives a fresh agent the contract signatures, the requote request 
   expect(md).toContain("knockIdOf(address owner, address payer, address token, uint256 amount, uint64 replyWindow, bytes32 messageHash, bytes32 nonce) returns (bytes32)");
   expect(md).toContain("depositAddress(bytes32 knockId) returns (address)");
   expect(md).toContain("POST https://knock.example/knocks/{knockId}/requote");
-  expect(md).toContain("amount = amountUsd × 10^(decimals − 2)");
+  expect(md).toContain("amount = cents × 10^(decimals − 2)");
+  expect(md).toContain("## The stake (optional)");
   // The knock inputs are checked against the start response, not as EIP-712 fields.
   const rule1 = md.slice(md.indexOf("1. **Check before you sign.**"), md.indexOf("2. **Ask before you sign"));
   const eip712Part = rule1.slice(rule1.indexOf("Then check the EIP-712 data itself"));

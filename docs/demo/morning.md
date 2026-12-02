@@ -11,7 +11,7 @@ Submission target 10:00 KST (DoraHacks closes 13:00 KST). Everything below is re
 | 07:15 | Record take 1 of the video (about 25 minutes including the HSP waits). | Screen recorder |
 | 07:45 | Edit: cut the waits, add the captions. | Video editor |
 | 08:30 | Upload the video (YouTube unlisted or Loom). | Browser |
-| 08:45 | Fill in the DoraHacks entry from [dorahacks.md](dorahacks.md). | Browser |
+| 08:45 | Fill in the DoraHacks "Create a new Build" form from [dorahacks.md](dorahacks.md), field by field. Logo: upload one, or choose **Letter**. | Browser |
 | 09:30 | Final check: links in the entry open; the README renders on GitHub. | Browser |
 | 10:00 | Submit. | DoraHacks |
 

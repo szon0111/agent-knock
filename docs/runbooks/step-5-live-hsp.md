@@ -21,7 +21,7 @@ The end-to-end run then uses the stand-in on testnet 133, and the README and vid
    HSP_CHAIN_ID=133 HSP_TOKEN_SYMBOL=USDC bun server/scripts/hsp-compare.ts "$SNAP"
    ```
    - `get_chain_config` lists several networks and tokens. `HSP_CHAIN_ID` and `HSP_TOKEN_SYMBOL` choose one, the same as the settings in `fly.toml`.
-   - **Result on 2026-12-01** (`docs/hsp/snapshot-20261201-150441.txt`): 5 testnets, 11 tokens. On chain 133: USDC `0x8FE3cB719Ee4410E236Cd6b72ab1fCDC06eF53c6` (6 decimals, `eip3009`) and USDT `0x372325443233fEbaC1F6998aC750276468c83CC6` (`permit2`). Agent Knock pays with chain 133 USDC, so KnockBond stays where it is, and step 4 does not apply. After the fixes in commit `552af20`: `0 mismatches`.
+   - **Result on 2026-12-01** (`docs/hsp/snapshot-20261201-150441.txt`): 5 testnets, 11 tokens. On chain 133: USDC `0x8FE3cB719Ee4410E236Cd6b72ab1fCDC06eF53c6` (6 decimals, `eip3009`) and USDT `0x372325443233fEbaC1F6998aC750276468c83CC6` (`permit2`). Agent Knock pays with chain 133 USDC, so KnockBond stays where it is, and step 4 does not apply. After the fixes in commit `effef42`: `0 mismatches`.
    - Use the same shell as step 1, so `$SNAP` names the snapshot you just took. In a new shell, pass `docs/hsp/snapshot-*.txt`: the script compares the last file, which is the newest.
    - **Expected:** a line `N mismatches, M notes`.
    - The `note get_chain_config` line names the chain, the token, the decimals and the protocol. Write all four down.
@@ -55,7 +55,7 @@ The end-to-end run then uses the stand-in on testnet 133, and the README and vid
    3. Add the chain to `shared/deployments.json` with its address, deploy transaction, deploy block and commit. Take them from `contracts/broadcast/Deploy.s.sol/<chainId>/run-latest.json`.
    4. In `fly.toml`, set `PAYMENT_RPC_URL`, `PAYMENT_CONTRACT`, `PUBLIC_PAYMENT_RPC_URL` and `PAYMENT_FROM_BLOCK` to the new values. Then deploy as in step 5.
       **Expected:** `/api/config` shows `"ready":true` with the new `paymentChainId`.
-   - **Result on 2026-12-02:** USDC on chain 133 has no public faucet (Circle FiatToken; only HashKey's minters can mint), so payments moved to Sepolia 11155111, which `get_chain_config` lists with Circle's USDC `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` (`eip3009`). KnockBond on Sepolia: `0x6885c872a716fc0e78821b48985ab895b2ac0b6c`, block 12256655 (commit `934fe50`). Terms stay on chain 133. Switching back needs only the old `fly.toml` values.
+   - **Result on 2026-12-02:** USDC on chain 133 has no public faucet (Circle FiatToken; only HashKey's minters can mint), so payments moved to Sepolia 11155111, which `get_chain_config` lists with Circle's USDC `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` (`eip3009`). KnockBond on Sepolia: `0x6885c872a716fc0e78821b48985ab895b2ac0b6c`, block 12256655 (commit `001a01b`). Terms stay on chain 133. Switching back needs only the old `fly.toml` values.
 7. **The demo owner's terms.** In `https://agent-knock.fly.dev/inbox`, the owner signs in, sets the deposit to `1.00` USD and the window to `300` seconds, and turns the delegate on.
    **Expected:** `GET /i/<owner>/terms` shows `amountUsd` `100` and `active` `true`.
 8. **The first live knock, for 1 USD**, from a sender wallet that holds HSP's test token. If the protocol is `permit2`, the wallet must have approved Permit2 for that token first.
@@ -75,7 +75,7 @@ The end-to-end run then uses the stand-in on testnet 133, and the README and vid
    - If HSP's authorization ends more than 60 s after the quote, raise the defaults **together**: `DEFAULT_MAX_AUTH_PAST_QUOTE_S` and `DEFAULT_MAX_AUTH_LIFETIME_S` in `agents/sender/src/checks.ts`, and `AUTH_PAST_QUOTE_S` and `AUTH_LIFETIME_S` in `server/src/knockmd.ts`. A test keeps them equal.
    - If the lifetime is longer than the sender's 15-minute wait, `knock.md` must say that a knock gets only one signature (spec 5.1). Never loosen the wait rule.
    - Then repeat step 8.
-   - **Result on 2026-12-02:** HSP sets `validBefore` to `prepare_payment` + 3600 s and `quote_expires_at` to + 300 s. The bounds are now 3360 s and 3660 s (commit `e1cc19e`), so a knock gets one signature only.
+   - **Result on 2026-12-02:** HSP sets `validBefore` to `prepare_payment` + 3600 s and `quote_expires_at` to + 300 s. The bounds are now 3360 s and 3660 s (commit `798b252`), so a knock gets one signature only.
 10. **Check attribution.**
     ```bash
     curl -s -H "Authorization: Bearer <knock token>" https://agent-knock.fly.dev/knocks/<knockId>

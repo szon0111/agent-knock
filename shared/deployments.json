@@ -1,4 +1,4 @@
 {
-  "133": { "KnockBond": "0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b", "commit": "246b71240820b9d01098714db7674298f3e164e3", "deployTx": "0x2a7686b9a6fbe5b7d671eb45c9ceb466bb1401ca9f38c7b2ac2ec53f879d25d9", "deployBlock": 36421769 },
-  "11155111": { "KnockBond": "0x6885c872a716fc0e78821b48985ab895b2ac0b6c", "commit": "f4f72d3477f9eadd9df928aad29302b27dd3aff7", "deployTx": "0xa01daf91f06d9d4b77e307c75aca43cbde6e312db49da7040dc89c2ce597b649", "deployBlock": 12256655 }
+  "133": { "KnockBond": "0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b", "commit": "c00eca8de8c4a159b0d56d21bbef335a5c4369ef", "deployTx": "0x2a7686b9a6fbe5b7d671eb45c9ceb466bb1401ca9f38c7b2ac2ec53f879d25d9", "deployBlock": 36421769 },
+  "11155111": { "KnockBond": "0x6885c872a716fc0e78821b48985ab895b2ac0b6c", "commit": "4dae02bac4915ddb6f5125980abdaf3db6d31715", "deployTx": "0xa01daf91f06d9d4b77e307c75aca43cbde6e312db49da7040dc89c2ce597b649", "deployBlock": 12256655 }
 }

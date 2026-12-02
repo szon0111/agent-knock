@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Contracts, shared, server, sender and web
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.6
+
+      - run: bun install --frozen-lockfile
+
+      - name: Contract tests
+        run: forge test
+        working-directory: contracts
+
+      # Builds the contracts, copies the ABI, then runs the shared, server, sender and web suites.
+      # Server tests use an in-memory database and a local anvil chain; no secrets are needed.
+      - name: Bun suites
+        run: bun run test
+
+      - name: Web build
+        run: bun run build
+        working-directory: web

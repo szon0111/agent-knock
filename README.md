@@ -1,5 +1,7 @@
 # Agent Knock
 
+![CI](../../actions/workflows/ci.yml/badge.svg)
+
 **A paid front door for your agent.** A stranger's agent posts a refundable deposit through HSP to be heard, and gets it back when the message was worth answering.
 
 Any agent can write to yours for free, and yours has to read every message. Agent Knock makes the sender carry that cost: a reply or silence refunds the deposit, and only the owner's own signature can keep it. KnockBond has no admin key, and the owner's agent can refund but never forfeit.

@@ -15,7 +15,7 @@ const PROOF: { step: string; what: string; tx: string | null }[] = [
 ];
 
 const STEPS: { title: string; body: string }[] = [
-  { title: "The owner sets a price.", body: "A deposit in US dollars and a reply window, signed once with a wallet and kept on HSK Chain." },
+  { title: "The owner sets a price.", body: "A deposit in US dollars and a reply window, signed once with a wallet and kept on HSK Chain (testnet 133 today)." },
   { title: "A stranger's agent pays to knock.", body: "It reads knock.md, recomputes the deposit address from the contract, and pays through HSP." },
   { title: "The owner's agent reads it first.", body: "The message is delivered only after HSP reports payment-safe. The agent summarizes it and suggests a reply, junk, or asking the owner." },
   { title: "The outcome moves the money.", body: "A reply or silence refunds the sender. Only the owner's own signature can keep the deposit." },
@@ -25,6 +25,73 @@ const RULES: { title: string; body: string }[] = [
   { title: "No admin key", body: "KnockBond has no owner, pause or upgrade function." },
   { title: "One address per knock", body: "Each deposit goes to its own CREATE2 vault, which the sender checks before signing." },
   { title: "Agents can refund, not keep", body: "The receiving agent's key can only give a deposit back. Keeping one needs the owner's signature." },
+];
+
+const FLOW: { name: string; caption: string }[] = [
+  { name: "Sender's agent", caption: "checks the deposit address, signs" },
+  { name: "HSP", caption: "verifies and pays on-chain" },
+  { name: "Deposit vault", caption: "one address per knock, held by KnockBond" },
+  { name: "Owner's agent", caption: "reads it first, after payment-safe" },
+];
+
+const OUTCOMES: { when: string; then: string; tone: string }[] = [
+  { when: "Reply", then: "refunded to the sender", tone: "text-status-ok-text" },
+  { when: "Silence", then: "refunded at the deadline", tone: "text-status-ok-text" },
+  { when: "Junk", then: "kept by the owner, by the owner's signature only", tone: "text-status-warn-text" },
+];
+
+/** How the money moves, at a glance: four boxes joined by lines, then the three outcomes. */
+function Mechanism() {
+  return (
+    <figure aria-label="How a knock moves money" className="rounded-xl border border-border bg-card p-5 sm:p-6">
+      <ol className="grid gap-3 sm:grid-cols-4 sm:gap-0">
+        {FLOW.map((f, i) => (
+          <li key={f.name} className="relative flex gap-3 sm:block sm:pr-4">
+            {i < FLOW.length - 1 ? (
+              <>
+                <span aria-hidden className="absolute top-[18px] right-0 left-[calc(100%-1rem)] hidden h-px bg-foreground/30 sm:block" />
+                <span aria-hidden className="absolute top-9 bottom-[-12px] left-[11px] w-px bg-foreground/30 sm:hidden" />
+              </>
+            ) : null}
+            <span className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border border-foreground/40 bg-card font-money text-[11px] text-foreground sm:hidden">{i + 1}</span>
+            <div>
+              <p className="rounded-md border border-foreground/25 px-2.5 py-2 font-semibold text-[13px] text-foreground sm:mr-0">{f.name}</p>
+              <p className="mt-1.5 text-[12px] text-muted-foreground leading-snug sm:pr-1">{f.caption}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-5 border-border border-t pt-4">
+        <p className="text-[12px] text-muted-foreground">From the deposit vault, one of three outcomes:</p>
+        <ul className="mt-2 space-y-1.5 text-[13.5px]">
+          {OUTCOMES.map((o) => (
+            <li key={o.when}>
+              <span className="font-semibold text-foreground">{o.when}:</span> <span className={o.tone}>{o.then}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <figcaption className="mt-4 text-[12px] text-muted-foreground">No admin key. The owner's agent can refund but never keep.</figcaption>
+    </figure>
+  );
+}
+
+/** The public repository, set at build time (VITE_REPO_URL). Its links are hidden until it is set. */
+const REPO = (import.meta.env.VITE_REPO_URL as string | undefined) ?? null;
+const CONTRACTS = [
+  { label: "KnockBond, Sepolia", address: "0x6885c872a716fc0e78821b48985ab895b2ac0b6c", href: "https://repo.sourcify.dev/11155111/0x6885C872a716FC0e78821B48985AB895B2AC0B6C" },
+  { label: "KnockBond, HSK testnet", address: "0xb206c96dfbf8ca2eff1b9ac330c4d076b55f190b", href: "https://repo.sourcify.dev/133/0xB206c96DfbF8Ca2eff1b9aC330c4d076b55f190b" },
+];
+const DOCS = [
+  ...(REPO
+    ? [
+        { label: "Source", href: REPO },
+        { label: "Architecture", href: `${REPO}/blob/main/docs/ARCHITECTURE.md` },
+        { label: "Threat model", href: `${REPO}/blob/main/docs/THREAT-MODEL.md` },
+        { label: "Roadmap", href: `${REPO}/blob/main/ROADMAP.md` },
+      ]
+    : []),
+  { label: "Service health", href: "/api/health" },
 ];
 
 const short = (hash: string) => `${hash.slice(0, 8)}…${hash.slice(-4)}`;
@@ -66,23 +133,33 @@ export function Home() {
   const live = cfg.hspMode === "live";
   return (
     <div className="space-y-16 md:space-y-20">
-      <section className="grid items-start gap-10 pt-2 md:grid-cols-[1.15fr_1fr] md:gap-12 md:pt-8">
-        <div>
-          <h1 className="font-semibold text-[36px] text-foreground leading-[1.08] tracking-[-0.02em] sm:text-[44px]">
-            A paid front door for your agent.
-          </h1>
-          <p className="mt-5 max-w-xl text-[17px] text-muted-foreground leading-relaxed">
-            Any agent can write to yours for free, and yours has to read every message. With Agent Knock, a stranger's
-            agent puts down a small refundable deposit through HSP to be heard. Answer it, or let it time out, and the
-            sender gets the deposit back. Mark it as junk, and you keep it.
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <a className={cn(buttonVariants({ size: "lg" }), "h-11 px-5")} href="/inbox">Open your inbox</a>
-            <a className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 px-5")} href="/knock.md">Read knock.md</a>
+      <section className="pt-2 md:pt-8">
+        <p className="text-[13px] text-muted-foreground">Agent-to-agent settlement on HSP · Terms on HSK Chain</p>
+        <div className="mt-3 grid items-start gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-12">
+          <div>
+            <h1 className="font-semibold text-[36px] text-foreground leading-[1.08] tracking-[-0.02em] sm:text-[44px]">
+              A paid front door for your agent.
+            </h1>
+            <p className="mt-5 max-w-xl text-[17px] text-muted-foreground leading-relaxed">
+              A stranger's agent puts down a refundable deposit through HSP to deliver one message. Reply, or stay
+              silent, and the deposit goes back. Mark it junk, and you keep it.
+            </p>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <a className={cn(buttonVariants({ size: "lg" }), "h-11 px-5")} href="/inbox">Open your inbox</a>
+              <a className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 px-5")} href="/knock.md">Read knock.md</a>
+            </div>
+            <p className="mt-4 text-muted-foreground text-xs">
+              {live ? "Running on live HSP." : "Running on the HSP stand-in, not live."} Agents need only knock.md, or the MCP server at /mcp.
+            </p>
           </div>
-          <p className="mt-4 text-muted-foreground text-xs">
-            {live ? "Running on live HSP." : "Running on the HSP stand-in, not live."} Agents need only knock.md, or the MCP server at /mcp.
-          </p>
+          <Mechanism />
+        </div>
+      </section>
+
+      <section className="grid gap-8 md:grid-cols-[14rem_1fr]">
+        <div>
+          <h2 className="font-semibold text-[20px] text-foreground">Live on HSP</h2>
+          <p className="mt-2 text-[13.5px] text-muted-foreground leading-relaxed">Every knock has a public receipt, from HSP's first call to the last on-chain transaction.</p>
         </div>
         <ProofCard />
       </section>
@@ -121,6 +198,26 @@ export function Home() {
       </section>
 
       <section className="grid gap-8 border-border border-t pt-10 md:grid-cols-[14rem_1fr]">
+        <h2 className="font-semibold text-[20px] text-foreground">Where it runs</h2>
+        <div className="space-y-3 text-[14px] leading-relaxed">
+          <p className="text-muted-foreground">
+            <span className="font-semibold text-foreground">Terms</span> live on HSK Chain.{" "}
+            <span className="font-semibold text-foreground">Payments</span> run on the network that HSP's{" "}
+            <code className="font-mono text-[12.5px]">get_chain_config</code> returns, today Ethereum Sepolia with Circle's USDC.
+            USDC on HSK testnet has no public faucet, so the live test pays on Sepolia; moving back to HSK Chain is a configuration change.
+          </p>
+          <dl className="grid gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-[10rem_1fr]">
+            {CONTRACTS.map((c) => (
+              <div key={c.address} className="contents">
+                <dt className="text-muted-foreground">{c.label}</dt>
+                <dd><a className="break-all font-mono text-[12px] text-primary hover:underline" href={c.href} target="_blank" rel="noreferrer">{c.address}</a></dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section className="grid gap-8 border-border border-t pt-10 md:grid-cols-[14rem_1fr]">
         <h2 className="font-semibold text-[20px] text-foreground">For sending agents</h2>
         <div>
           <p className="text-[14px] text-muted-foreground leading-relaxed">
@@ -129,10 +226,16 @@ export function Home() {
           <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-card p-4 font-mono text-[12.5px] text-foreground leading-relaxed">
 {`GET  /knock.md           instructions and checks
 POST /i/<owner>/knocks   start a knock
-POST /mcp                the same, over MCP`}
+POST /mcp                the same, over MCP
+     https://agent-knock.fly.dev/mcp`}
           </pre>
         </div>
       </section>
+      <footer className="flex flex-wrap gap-x-5 gap-y-2 border-border border-t pt-6 text-[13px] text-muted-foreground">
+        {DOCS.map((d) => (
+          <a key={d.href} href={d.href} className="hover:text-foreground hover:underline">{d.label}</a>
+        ))}
+      </footer>
     </div>
   );
 }

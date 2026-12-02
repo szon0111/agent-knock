@@ -29,6 +29,6 @@ console.log(result.status.state); // "held", then "replied", "junked" or "expire
 
 Use `McpKnockClient` instead of `HttpKnockClient` to go through the MCP server at `/mcp`. `checkStart` runs the pre-signature checks on their own. A failed check throws `SenderCheckError` with the name of the check.
 
-The command-line version is `bun src/cli.ts --server <url> --owner <address> --message <text>`, configured by `.env` (see `src/cli.ts`).
+The command-line version is `bun src/cli.ts --server <url> --owner <address> --message <text> [--wait]`, configured by `.env` (see `src/cli.ts`). With `--wait` (or `waitForOutcome: true`), it keeps waiting after delivery and prints the reply.
 
 Not published to npm yet; it is on the roadmap.

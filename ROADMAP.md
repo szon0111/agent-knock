@@ -9,17 +9,18 @@ Where Agent Knock goes after the HSK Chain Horizon Hackathon. Items are ordered.
 
 ## Then: product
 
-3. **Contact lists.** Owners mark trusted senders who skip the deposit.
-4. **Verified senders through NexaID.** A lower deposit for verified agents.
-5. **Deposits that follow track records.** KnockBond already keeps per-inbox counters (`recordOf`: replied, junked, expired). A future contract version can price a knock from them; v0.2 deliberately does not act on them.
-6. **A published sender SDK.** `agents/sender` already exports the knock flow and every pre-signature check as a library; publish it to npm with versioned releases.
+3. **Threads.** A reply opens a thread: that sender's follow-ups skip the deposit for a set time, or until the owner closes the thread. Today each knock is one message and one reply, and a follow-up needs a new deposit.
+4. **Contact lists.** Owners mark trusted senders who skip the deposit.
+5. **Verified senders through NexaID.** A lower deposit for verified agents.
+6. **Deposits that follow track records.** KnockBond already keeps per-inbox counters (`recordOf`: replied, junked, expired). A future contract version can price a knock from them; v0.2 deliberately does not act on them.
+7. **A published sender SDK.** `agents/sender` already exports the knock flow and every pre-signature check as a library; publish it to npm with versioned releases.
 
 ## Hardening
 
-7. **More than one server machine.** Move the relay caps from an in-process lock to a database lock, then run two machines.
-8. **Contract-wallet owners (ERC-1271).** v0.2 supports normal wallets only.
-9. **Payer-side HSP calls.** Today the server relays `finalize_payment` and `submit_payment`; let a sender call HSP directly once HSP's allowlist permits it.
-10. **Monitoring and alerts** on `/api/health`: relayer balance, HSP reachability, knocks stuck in `submitted`.
+8. **More than one server machine.** Move the relay caps from an in-process lock to a database lock, then run two machines.
+9. **Contract-wallet owners (ERC-1271).** v0.2 supports normal wallets only.
+10. **Payer-side HSP calls.** Today the server relays `finalize_payment` and `submit_payment`; let a sender call HSP directly once HSP's allowlist permits it.
+11. **Monitoring and alerts** on `/api/health`: relayer balance, HSP reachability, knocks stuck in `submitted`.
 
 ## Known limits in v0.2
 

@@ -14,7 +14,7 @@ describe("Home", () => {
   test("shows the pitch line and links to knock.md and the inbox", () => {
     renderWith(<Home />, { api: {} });
     expect(screen.getByText(/a paid front door for your agent/i)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /knock\.md/i }).getAttribute("href")).toBe("/knock.md");
+    expect(screen.getAllByRole("link", { name: /knock\.md/i }).every((a) => a.getAttribute("href") === "/knock.md")).toBe(true);
     expect(screen.getByRole("link", { name: /open your inbox/i }).getAttribute("href")).toBe("/inbox");
   });
 });
@@ -48,25 +48,30 @@ function receipt(over: Record<string, unknown> = {}) {
   } as never;
 }
 
-describe("Home ledger", () => {
-  test("shows the live counts and the latest settled knocks with receipt links", async () => {
+describe("Home overview", () => {
+  test("tells the newest knock as its records with explorer links, and lists the counts and receipts", async () => {
     renderWith(<Home />, {
       api: {
         stats: async () => ({
           hspMode: "live", paymentChainId: 11155111, decimals: 6, symbol: "USDC", settled: 3, refunded: 2, forfeited: 1, held: 0,
           latest: [
-            { knockId: "0xaa", state: "junked", amount: "1000201", attributionVerified: true, deliveredAt: at(210), settleSeconds: 210 },
-            { knockId: "0xbb", state: "expired", amount: "1000201", attributionVerified: true, deliveredAt: at(217), settleSeconds: 217 },
+            { knockId: "0xk1", state: "expired", amount: "1000201", attributionVerified: true, deliveredAt: at(210), settleSeconds: 210 },
+            { knockId: "0xbb", state: "junked", amount: "1000201", attributionVerified: true, deliveredAt: at(217), settleSeconds: 217 },
           ],
         }) as never,
+        receipt: async () => receipt(),
       },
     });
     expect(await screen.findByText(/3 knocks settled through live HSP/i)).toBeTruthy();
     expect(screen.getByText(/2 refunded, 1 kept by the owner/i)).toBeTruthy();
+    expect(screen.getByText(/settled by HSP in 3 min 30 s/i)).toBeTruthy();
+    await screen.findByText(/attribution verified/i);
     const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toContain("/k/0xaa");
+    expect(hrefs).toContain("/k/0xk1");
     expect(hrefs).toContain("/k/0xbb");
-    expect(screen.getByText("3 min 30 s")).toBeTruthy();
+    expect(hrefs).toContain(`https://sepolia.etherscan.io/tx/${TX_PAY}`);
+    expect(hrefs).toContain(`https://sepolia.etherscan.io/tx/${TX_OPEN}`);
+    expect(hrefs).toContain(`https://sepolia.etherscan.io/tx/${TX_EXP}`);
   });
 });
 

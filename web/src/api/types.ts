@@ -200,3 +200,11 @@ export interface Stats {
     settleSeconds: number | null;
   }[];
 }
+
+/** GET /api/health. Names no address, key or error text. */
+export interface Health {
+  ok: boolean;
+  ready: boolean;
+  commit: string | null;
+  hsp?: { mode: HspMode; lastSuccessAt: string | null };
+}

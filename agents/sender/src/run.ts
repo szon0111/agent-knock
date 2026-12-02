@@ -25,6 +25,14 @@ export interface RunOptions {
   sleep?: (ms: number) => Promise<void>;
   /** After a requote, how long to wait for the previous authorization to lapse. Default 15 minutes. */
   prevAuthTimeoutMs?: number;
+  /**
+   * Keep waiting after the knock is held, until the owner or the owner's agent replies, junks it, or the
+   * deadline passes; then log the reply. Polls every `outcomePollMs` (default 15 s) for at most
+   * `maxOutcomePolls` (default 480, about 2 hours).
+   */
+  waitForOutcome?: boolean;
+  outcomePollMs?: number;
+  maxOutcomePolls?: number;
   /** The knock receipt page, logged once after submit so the sender can watch the settlement. */
   receiptUrl?: (knockId: Hex, knockToken: string) => string;
   /** Authorization bounds in seconds (defaults 3360 and 3660); see checks.ts. */
@@ -127,5 +135,15 @@ export async function runKnock(o: RunOptions): Promise<{ knockId: Hex; knockToke
     await Bun.sleep(o.pollMs ?? 5_000);
     status = await o.client.status(knockId, token);
   }
+  if (o.waitForOutcome && status.state === "held") {
+    log("delivered; waiting for a reply, a junk mark or the deadline");
+    for (let i = 0; i < (o.maxOutcomePolls ?? 480) && status.state === "held"; i++) {
+      await Bun.sleep(o.outcomePollMs ?? o.pollMs ?? 15_000);
+      status = await o.client.status(knockId, token);
+    }
+  }
+  if (status.state === "replied" && status.replyText != null) log(`reply: ${status.replyText}`);
+  else if (status.state === "junked") log("the owner marked this knock as junk and kept the deposit");
+  else if (status.state === "expired") log("no reply before the deadline; the deposit was refunded");
   return { knockId, knockToken: token, status };
 }

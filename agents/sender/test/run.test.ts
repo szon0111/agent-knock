@@ -256,3 +256,28 @@ test("after submit, the receipt link is logged once, before the wait for the out
   expect(receipt[0]).toContain(`https://srv.example/k/${validResponse(fx).knockId}#t=tok`);
   expect(receipt[0]).toEndWith(`@${client.calls.indexOf("submit") + 1}`); // logged right after submit, before status
 });
+
+test("waitForOutcome keeps polling after held until the outcome, and logs the reply", async () => {
+  const states: KnockStatus[] = [
+    { knockId: validResponse(fx).knockId, state: "held", hspStatus: "payment-safe", replyBy: null },
+    { knockId: validResponse(fx).knockId, state: "held", hspStatus: "payment-safe", replyBy: null },
+    { knockId: validResponse(fx).knockId, state: "replied", hspStatus: "payment-safe", replyBy: null, replyText: "Yes, 7 pm works.", repliedBy: "0xagent" },
+  ];
+  class Seq extends FakeClient {
+    async status(): Promise<KnockStatus> { this.calls.push("status"); return states.shift() ?? states[states.length - 1]!; }
+  }
+  const client = new Seq(validResponse(fx));
+  const lines: string[] = [];
+  const r = await runKnock({
+    client, chain: reader, account: payer, pinned: { contract: fx.bond, chainId: 31337, token: fx.token }, owner: owner.address,
+    message: MESSAGE, prompt: async () => true, log: (l) => lines.push(l), pollMs: 1, waitForOutcome: true,
+  });
+  expect(r.status.state).toBe("replied");
+  expect(lines.some((l) => l.includes("Yes, 7 pm works."))).toBe(true);
+});
+
+test("without waitForOutcome the run returns at held, as before", async () => {
+  const client = new FakeClient(validResponse(fx));
+  const r = await run(client, [true, true], []);
+  expect(r.status.state).toBe("held");
+});

@@ -23,6 +23,7 @@ const { values } = parseArgs({
     owner: { type: "string" },
     message: { type: "string" },
     transport: { type: "string", default: "http" },
+    wait: { type: "boolean", default: false },
   },
 });
 if (values.transport !== "http" && values.transport !== "mcp") {
@@ -56,6 +57,7 @@ try {
     owner: getAddress(need("--owner", values.owner)),
     message: need("--message", values.message),
     prompt: async (q) => /^y(es)?$/i.test((await rl.question(`${q} [y/N] `)).trim()),
+    waitForOutcome: values.wait === true,
     receiptUrl: (id, token) => new URL(`/k/${id}#t=${token}`, server).toString(),
     maxAuthPastQuoteS: env.MAX_AUTH_PAST_QUOTE_S ? Number(env.MAX_AUTH_PAST_QUOTE_S) : undefined,
     maxAuthLifetimeS: env.MAX_AUTH_LIFETIME_S ? Number(env.MAX_AUTH_LIFETIME_S) : undefined,

@@ -21,6 +21,13 @@ export function explorerTx(chainId: number | null, hash: string | null): string 
   return base ? `${base}/tx/${hash}` : null;
 }
 
+/** The explorer page of an address, or null for a chain without a known explorer. */
+export function explorerAddress(chainId: number | null, address: string): string | null {
+  if (chainId === null) return null;
+  const base = EXPLORERS[chainId];
+  return base ? `${base}/address/${address}` : null;
+}
+
 export function chainName(chainId: number | null): string {
   return chainId === null ? "unknown chain" : (NAMES[chainId] ?? `Chain ${chainId}`);
 }

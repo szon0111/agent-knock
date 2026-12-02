@@ -82,24 +82,37 @@ export class ThreadService {
   }
 
   async senderPost(rawId: string, header: string | undefined, body: Record<string, unknown>) {
-    const k = await this.senderKnock(rawId, header);
+    const k0 = await this.senderKnock(rawId, header);
     const text = this.text(body);
-    if (!ThreadService.closesAt(k)) throw new ApiError(409, "thread_closed", "this knock has no open thread: it needs a reply first, and closes after 7 days or when the owner closes it");
-    const msgs = (await this.messages([k.id])).get(k.id) ?? [];
-    if (msgs.filter((m) => m.author === "sender").length >= THREAD_SENDER_CAP) {
-      throw new ApiError(409, "thread_full", `a thread holds at most ${THREAD_SENDER_CAP} sender messages; knock again for more`);
-    }
-    if (msgs.at(-1)?.author === "sender") throw new ApiError(409, "wait_for_owner", "wait for the owner's answer before you send another message");
-    await this.rt.db.insert(threadMessages).values({ knockId: k.id, author: "sender", text });
-    return this.view(k, (await this.messages([k.id])).get(k.id) ?? [], "sender");
+    // Check and insert under a row lock on the knock, so concurrent follow-ups cannot both pass the
+    // turn rule or the cap (security review). The open check is repeated inside the lock.
+    await this.rt.db.transaction(async (tx) => {
+      const [k] = await tx.select().from(knocks).where(eq(knocks.id, k0.id)).for("update");
+      if (!k || !ThreadService.closesAt(k)) {
+        throw new ApiError(409, "thread_closed", "this knock has no open thread: it needs a reply first, and closes after 7 days or when the owner closes it");
+      }
+      const rows = await tx.select({ author: threadMessages.author }).from(threadMessages)
+        .where(eq(threadMessages.knockId, k.id)).orderBy(asc(threadMessages.id));
+      if (rows.filter((m) => m.author === "sender").length >= THREAD_SENDER_CAP) {
+        throw new ApiError(409, "thread_full", `a thread holds at most ${THREAD_SENDER_CAP} sender messages; knock again for more`);
+      }
+      if (rows.at(-1)?.author === "sender") throw new ApiError(409, "wait_for_owner", "wait for the owner's answer before you send another message");
+      await tx.insert(threadMessages).values({ knockId: k.id, author: "sender", text });
+    });
+    const [k] = await this.rt.db.select().from(knocks).where(eq(knocks.id, k0.id));
+    return this.view(k!, (await this.messages([k0.id])).get(k0.id) ?? [], "sender");
   }
 
   async ownerPost(owner: Address, rawId: string, body: Record<string, unknown>) {
-    const k = await this.ownerKnock(owner, rawId);
+    const k0 = await this.ownerKnock(owner, rawId);
     const text = this.text(body);
-    if (!ThreadService.closesAt(k)) throw new ApiError(409, "thread_closed", "this thread is closed");
-    await this.rt.db.insert(threadMessages).values({ knockId: k.id, author: "owner", text });
-    return this.view(k, (await this.messages([k.id])).get(k.id) ?? [], "owner");
+    await this.rt.db.transaction(async (tx) => {
+      const [k] = await tx.select().from(knocks).where(eq(knocks.id, k0.id)).for("update");
+      if (!k || !ThreadService.closesAt(k)) throw new ApiError(409, "thread_closed", "this thread is closed");
+      await tx.insert(threadMessages).values({ knockId: k.id, author: "owner", text });
+    });
+    const [k] = await this.rt.db.select().from(knocks).where(eq(knocks.id, k0.id));
+    return this.view(k!, (await this.messages([k0.id])).get(k0.id) ?? [], "owner");
   }
 
   async ownerClose(owner: Address, rawId: string) {

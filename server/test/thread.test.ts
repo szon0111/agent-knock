@@ -108,3 +108,11 @@ test("thread text never reaches the receipt, the stats or the HSP log", async ()
   }
   expect((await h.db.select().from(threadMessages).where(eq(threadMessages.knockId, k.id))).length).toBe(2);
 });
+
+test("concurrent follow-ups cannot bypass turn-taking: exactly one is stored", async () => {
+  const k = await repliedKnock();
+  const results = await Promise.all(Array.from({ length: 8 }, (_, i) => senderPost(k, `race ${i}`)));
+  expect(results.filter((r) => r.status === 201).length).toBe(1);
+  expect(results.filter((r) => r.status === 409).length).toBe(7);
+  expect((await h.db.select().from(threadMessages).where(eq(threadMessages.knockId, k.id))).length).toBe(1);
+});

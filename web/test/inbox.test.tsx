@@ -96,6 +96,9 @@ describe("InboxPage", () => {
     });
     const msg = await screen.findByText("<b>Saturday</b> please");
     expect(screen.getByText(/Open until 2026-12-10 00:00 UTC/)).toBeTruthy(); // never the browser's locale
+    // One conversation in time order: the paid knock, the reply that refunded it, then the free follow-up.
+    const notes = [...document.querySelectorAll("li li p:first-child")].map((p) => p.textContent);
+    expect(notes).toEqual(["Sender · paid knock with a deposit", "You · reply, deposit refunded to the sender", "Sender · follow-up, no deposit"]);
     expect(document.querySelector("b")).toBeNull();
     expect(msg).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/answer in the thread/i), { target: { value: "Booked for Saturday." } });
@@ -121,7 +124,7 @@ describe("InboxPage", () => {
         reply: async (id: string, b: unknown) => { sent.push(id, b); return { txHash: "0xtx" as Hex }; },
       },
     });
-    const box = await screen.findByLabelText(/reply text/i);
+    const box = await screen.findByLabelText(/your reply/i);
     expect((box as HTMLTextAreaElement).value).toBe("  Thanks! See our site.  ");
     fireEvent.click(screen.getByRole("button", { name: /reply and refund/i }));
     await waitFor(() => expect(sent.length).toBe(2));

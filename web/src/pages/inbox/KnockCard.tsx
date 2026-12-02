@@ -8,7 +8,7 @@ import { signJunk, signReply, type Wallet } from "../../sign/flow";
 import { formatToken, formatUnix } from "../../ui/format";
 import { OutcomeText, stateTone, TEXT_AREA, type Outcome } from "../../ui/status";
 import { messageOf } from "./errors";
-import { Thread } from "./Thread";
+import { Conversation, ThreadComposer } from "./Thread";
 
 const SUGGESTION_TONE: Record<string, "ok" | "warn" | "info"> = { reply: "ok", junk: "warn", "ask owner": "info" };
 
@@ -73,23 +73,12 @@ export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: 
           ) : null}
         </div>
       ) : null}
-      <div>
-        <p className={MICRO_LABEL}>Message</p>
-        <p data-testid={`message-${k.knockId}`} className="mt-1.5 whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-sm">
-          {k.message}
-        </p>
-      </div>
-      {k.replyText != null ? (
-        <div>
-          <p className={MICRO_LABEL}>{k.repliedBy?.toLowerCase() === owner.toLowerCase() ? "Your reply" : "Your agent's reply"}</p>
-          <p className="mt-1.5 whitespace-pre-wrap break-words rounded-lg border border-status-ok/30 bg-status-ok/5 p-3 text-sm">{k.replyText}</p>
-        </div>
-      ) : null}
-      {k.thread ? <Thread knockId={k.knockId} thread={k.thread} onDone={onDone} /> : null}
+      <Conversation k={k} owner={owner} />
+      {k.thread ? <ThreadComposer knockId={k.knockId} thread={k.thread} onDone={onDone} /> : null}
       {k.state === "held" ? (
         <div className="space-y-3">
           <label className="flex flex-col gap-1.5">
-            <span className={MICRO_LABEL}>Reply text</span>
+            <span className={MICRO_LABEL}>Your reply (refunds the deposit)</span>
             <textarea className={TEXT_AREA} rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
           </label>
           <div className="flex flex-wrap gap-2">

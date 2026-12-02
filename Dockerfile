@@ -8,6 +8,9 @@ COPY web/package.json web/
 RUN bun install --frozen-lockfile
 COPY shared shared
 COPY web web
+# The public repository, shown as "Read the code" and the document links on the overview page.
+ARG VITE_REPO_URL="https://github.com/szon0111/agent-knock"
+ENV VITE_REPO_URL=$VITE_REPO_URL
 RUN cd web && bun run build
 
 FROM oven/bun:1.3.6

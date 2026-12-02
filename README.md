@@ -28,6 +28,8 @@ Built for the HSK Chain Horizon Hackathon, track "Agent Payments & A2A Settlemen
 3. HSP pays a per-knock deposit address. The server opens the knock on-chain only after HSP reports `payment-safe`; only then does the owner (or the owner's receiving agent) see the message.
 4. The outcome is decided by signature: a reply refunds the sender, junk forfeits the deposit to the owner (owner's signature only), and silence refunds the sender at the deadline.
 
+5. After a reply, the conversation can go on in a thread: the sender and the owner take turns for 7 days, with no new deposit. Threads are off-chain and private to the two of them.
+
 Senders can use HTTP or the MCP server at `/mcp`. See [`knock.md`](https://agent-knock.fly.dev/knock.md).
 
 ## Networks and contracts

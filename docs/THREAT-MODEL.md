@@ -16,6 +16,7 @@ Who can do what, who cannot, and the test that proves it. Contract tests are in 
 | **Hostile server** (or a compromised one) | Delay a knock, refuse service | Move a deposit anywhere but the sender or the owner; forge an owner's or sender's signature | `KnockBond` has no admin function. Signatures are bound to knock ID, contract and chain: `test_signatureForOtherKnockRejected`, `test_signatureForOtherChainRejected`, `test_signatureForOtherContractRejected` |
 | | | Trick the sample sender into paying another address, another token, another chain, or too much | `checks.test.ts`: "a deposit address for a different owner is caught before signing", "the EIP-712 data itself is checked: recipient, value, payer and token", "a quote more than 10% above the deposit is refused", "typed data for a different chain is refused" |
 | | | Get a second live payment authorization | `checks.test.ts`: "an authorization that outlives the quote, or lasts over the lifetime bound, is refused before signing"; `run.test.ts`: the requote waits for the old authorization to lapse |
+| **Sender in a thread** | Send follow-ups without a new deposit, after a reply | Send a stream of unanswered messages, write after 7 days or after the owner closes the thread, reach the owner's agent, or read another knock's thread | `thread.test.ts`: turn-taking ("wait_for_owner"), the cap of 10, closed and expired threads, the knock token, and an owner session for another inbox gets 404 |
 | **Relay abuser** | Ask the server to relay terms or delegate changes | Drain the relayer's gas | `relaycaps.test.ts`: per-owner, per-IP and global caps, each tested under concurrency |
 | **Session thief** | | Reuse a cookie after logout, or replay a sign-in | `auth.test.ts`: "a copied cookie stops working after logout", "a nonce works once", "CSRF: non-JSON bodies get 415; a foreign Origin gets 403" |
 
@@ -31,6 +32,7 @@ Who can do what, who cannot, and the test that proves it. Contract tests are in 
 - A signature is never reused; an expired quote or Gateway code 30043 needs a new one: `flow.test.ts`: "Gateway code 30043 forces a new quote and a new signature".
 - HSP error text never reaches a public response: `leaks.test.ts`.
 - The public receipt never shows the message, a signature, the payment mandate, HSP error text or the receiving agent's triage: `receipt.test.ts`.
+- Thread messages never reach the receipt, the stats or the HSP log: `thread.test.ts`.
 
 ## Known limits
 

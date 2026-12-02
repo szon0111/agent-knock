@@ -1,7 +1,7 @@
 import type { Address, Hex } from "viem";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { KnockApiError, type Fetcher, type KnockClient, type KnockStatus, type StartKnockResponse } from "./client";
+import { KnockApiError, type Fetcher, type KnockClient, type KnockStatus, type KnockThread, type StartKnockResponse } from "./client";
 
 /** The knock server's MCP endpoint (spec 5.2), behind the same interface as HttpKnockClient. */
 export class McpKnockClient implements KnockClient {
@@ -59,6 +59,12 @@ export class McpKnockClient implements KnockClient {
   }
   status(knockId: Hex, token: string) {
     return this.call<KnockStatus>("knock_status", { knock_id: knockId, knock_token: token });
+  }
+  thread(knockId: Hex, token: string) {
+    return this.call<KnockThread>("read_thread", { knock_id: knockId, knock_token: token });
+  }
+  followUp(knockId: Hex, token: string, text: string) {
+    return this.call<KnockThread>("send_followup", { knock_id: knockId, knock_token: token, text });
   }
 
   async close(): Promise<void> {

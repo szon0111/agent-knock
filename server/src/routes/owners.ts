@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import { ApiError } from "../errors";
 import { OwnerAuth } from "../owners/auth";
 import { ownerGuard } from "../owners/guard";
+import { ThreadService } from "../knocks/thread";
 import { OwnerService } from "../owners/service";
 import type { Runtime } from "../runtime";
 
@@ -43,6 +44,9 @@ export function mountOwnerRoutes(app: Hono, rt: Runtime): void {
     c.header("vary", "accept");
     return c.json(body);
   });
+  const threads = new ThreadService(rt);
+  app.post("/inbox/knocks/:id/thread", async (c) => c.json(await threads.ownerPost(await auth.owner(c), c.req.param("id"), await jsonBody(c)), 201));
+  app.post("/inbox/knocks/:id/thread/close", async (c) => c.json(await threads.ownerClose(await auth.owner(c), c.req.param("id"))));
   app.post("/knocks/:id/reply", guard, async (c) => c.json(await owners.reply(await auth.owner(c), c.req.param("id"), await jsonBody(c))));
   app.post("/knocks/:id/junk", guard, async (c) => c.json(await owners.junk(await auth.owner(c), c.req.param("id"), await jsonBody(c))));
 }

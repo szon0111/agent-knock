@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono";
 import { ApiError } from "../errors";
 import { KnockService } from "../knocks/service";
+import { ThreadService } from "../knocks/thread";
 import type { Runtime } from "../runtime";
 
 async function body(c: Context): Promise<Record<string, unknown>> {
@@ -28,6 +29,10 @@ export function mountKnockRoutes(app: Hono, rt: Runtime, svc = new KnockService(
   app.post("/knocks/:id/finalize", async (c) => c.json(await svc.finalize(c.req.param("id"), auth(c), await body(c))));
   app.post("/knocks/:id/submit", async (c) => c.json(await svc.submit(c.req.param("id"), auth(c))));
   app.post("/knocks/:id/requote", async (c) => c.json(await svc.requote(c.req.param("id"), auth(c))));
+
+  const threads = new ThreadService(rt);
+  app.get("/knocks/:id/thread", async (c) => c.json(await threads.forSender(c.req.param("id"), auth(c))));
+  app.post("/knocks/:id/thread", async (c) => c.json(await threads.senderPost(c.req.param("id"), auth(c), await body(c)), 201));
 
   return svc;
 }

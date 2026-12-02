@@ -8,6 +8,7 @@ import { signJunk, signReply, type Wallet } from "../../sign/flow";
 import { formatToken, formatUnix } from "../../ui/format";
 import { OutcomeText, stateTone, TEXT_AREA, type Outcome } from "../../ui/status";
 import { messageOf } from "./errors";
+import { Thread } from "./Thread";
 
 const SUGGESTION_TONE: Record<string, "ok" | "warn" | "info"> = { reply: "ok", junk: "warn", "ask owner": "info" };
 
@@ -84,6 +85,7 @@ export function KnockCard({ k, owner, wallet, onDone }: { k: InboxKnock; owner: 
           <p className="mt-1.5 whitespace-pre-wrap break-words rounded-lg border border-status-ok/30 bg-status-ok/5 p-3 text-sm">{k.replyText}</p>
         </div>
       ) : null}
+      {k.thread ? <Thread knockId={k.knockId} thread={k.thread} onDone={onDone} /> : null}
       {k.state === "held" ? (
         <div className="space-y-3">
           <label className="flex flex-col gap-1.5">

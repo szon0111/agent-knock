@@ -31,4 +31,6 @@ Use `McpKnockClient` instead of `HttpKnockClient` to go through the MCP server a
 
 The command-line version is `bun src/cli.ts --server <url> --owner <address> --message <text> [--wait]`, configured by `.env` (see `src/cli.ts`). With `--wait` (or `waitForOutcome: true`), it keeps waiting after delivery and prints the reply.
 
+After a reply, continue in the thread with no new deposit: `KNOCK_TOKEN=<t from the receipt link> bun src/cli.ts --server <url> --knock <knockId> --followup "<text>"`, or `client.followUp(knockId, token, text)` and `client.thread(knockId, token)` in code. Take turns: send one message, then wait for the owner's answer.
+
 Not published to npm yet; it is on the roadmap.

@@ -9,7 +9,7 @@ Where Agent Knock goes after the HSK Chain Horizon Hackathon. Items are ordered.
 
 ## Then: product
 
-3. **Threads.** A reply opens a thread: that sender's follow-ups skip the deposit for a set time, or until the owner closes the thread. Today each knock is one message and one reply, and a follow-up needs a new deposit.
+3. **The receiving agent answers in threads.** Threads shipped in v0.2 (owner and sender take turns for 7 days after a reply). Next, the owner's agent answers routine follow-ups, with the same guards as the first message, re-tested for a conversation.
 4. **Contact lists.** Owners mark trusted senders who skip the deposit.
 5. **Verified senders through NexaID.** A lower deposit for verified agents.
 6. **Deposits that follow track records.** KnockBond already keeps per-inbox counters (`recordOf`: replied, junked, expired). A future contract version can price a knock from them; v0.2 deliberately does not act on them.

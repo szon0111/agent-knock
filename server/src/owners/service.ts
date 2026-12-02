@@ -6,6 +6,7 @@ import { inboxes, knocks, relays, type Knock } from "../db/schema";
 import { transition } from "../db/transition";
 import { liveWindow, relayReply } from "../knocks/replies";
 import { ApiError } from "../errors";
+import { ThreadService } from "../knocks/thread";
 import { KnockService } from "../knocks/service";
 import { assertKnockId } from "../knocks/id";
 import type { Runtime } from "../runtime";
@@ -209,7 +210,11 @@ export class OwnerService {
       }
     }
     // Exact shape the web app reads (Plan 3W, web/src/api/types.ts). The web reads nonces from the chain itself.
-    return { owner, note: box?.note ?? "", delegateAddress: derived, delegateOn, knocks: rows.map((k) => this.view(k)) };
+    const threads = await new ThreadService(this.rt).forOwner(rows);
+    return {
+      owner, note: box?.note ?? "", delegateAddress: derived, delegateOn,
+      knocks: rows.map((k) => ({ ...this.view(k), thread: threads.get(k.id) ?? null })),
+    };
   }
 
   /** amount: raw units, decimal string. replyBy: Unix seconds, decimal string. */

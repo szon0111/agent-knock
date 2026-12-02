@@ -32,7 +32,7 @@ export function parseAddress(v: unknown, field: string): Address {
 }
 
 export class KnockService {
-  constructor(protected rt: Runtime) {}
+  constructor(readonly rt: Runtime) {}
 
   protected get db() {
     return this.rt.db;

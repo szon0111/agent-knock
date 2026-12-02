@@ -78,6 +78,32 @@ describe("InboxPage", () => {
     expect(document.querySelector("script")).toBeNull();
   });
 
+  test("a replied knock shows its thread; the owner answers and can close it", async () => {
+    const calls: unknown[] = [];
+    const replied = inbox({
+      knocks: [{
+        ...inbox().knocks[0]!, state: "replied", replyText: "Yes, which day?", repliedBy: OWNER,
+        thread: { open: true, closesAt: "2026-12-10T00:00:00Z", canSend: true, messages: [{ author: "sender", text: "<b>Saturday</b> please", at: "2026-12-03T00:00:00Z" }] },
+      }],
+    });
+    renderWith(<InboxPage />, {
+      wallet: wallet().w,
+      api: {
+        inbox: async () => replied, terms: termsApi,
+        threadReply: async (id: string, text: string) => { calls.push(["reply", id, text]); return {} as never; },
+        closeThread: async (id: string) => { calls.push(["close", id]); return {}; },
+      },
+    });
+    const msg = await screen.findByText("<b>Saturday</b> please");
+    expect(document.querySelector("b")).toBeNull();
+    expect(msg).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/answer in the thread/i), { target: { value: "Booked for Saturday." } });
+    fireEvent.click(screen.getByRole("button", { name: /send in thread/i }));
+    await waitFor(() => expect(calls).toContainEqual(["reply", KID, "Booked for Saturday."]));
+    fireEvent.click(screen.getByRole("button", { name: /close thread/i }));
+    await waitFor(() => expect(calls).toContainEqual(["close", KID]));
+  });
+
   test("each knock links to its receipt", async () => {
     renderWith(<InboxPage />, { wallet: wallet().w, api: { inbox: async () => inbox(), terms: termsApi } });
     const link = await screen.findByRole("link", { name: /receipt/i });

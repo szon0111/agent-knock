@@ -1,5 +1,5 @@
 import type {
-  ApiConfig, DelegateBody, InboxResponse, JunkBody, KnockView, NonceResponse, Receipt, Stats, Health,
+  ApiConfig, DelegateBody, InboxResponse, JunkBody, KnockView, NonceResponse, Receipt, Stats, Health, KnockThread,
   RelayResponse, ReplyBody, TermsBody, TermsResponse, VerifyResponse, Hex,
 } from "./types";
 
@@ -96,6 +96,8 @@ export function createApi(fetcher: Fetcher = (i, n) => fetch(i, n), base = "") {
     setTerms: (b: TermsBody) => call<RelayResponse>("POST", "/owners/terms", { body: b }),
     setDelegate: (b: DelegateBody) => call<RelayResponse>("POST", "/owners/delegate", { body: b }),
     reply: (id: string, b: ReplyBody) => call<RelayResponse>("POST", `/knocks/${enc(id)}/reply`, { body: b }),
+    threadReply: (id: string, text: string) => call<KnockThread>("POST", `/inbox/knocks/${enc(id)}/thread`, { body: { text } }),
+    closeThread: (id: string) => call<unknown>("POST", `/inbox/knocks/${enc(id)}/thread/close`, { body: {} }),
     junk: (id: string, b: JunkBody) => call<RelayResponse>("POST", `/knocks/${enc(id)}/junk`, { body: b }),
   };
 }

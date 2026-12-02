@@ -31,6 +31,14 @@ export interface KnockStatus {
   repliedBy?: string | null;
 }
 
+/** A knock's thread after a reply. Messages are from the sender or the owner. */
+export interface KnockThread {
+  open: boolean;
+  closesAt: string | null;
+  canSend: boolean;
+  messages: { author: "sender" | "owner"; text: string; at: string }[];
+}
+
 /** How the sender talks to a knock server: HttpKnockClient or McpKnockClient. */
 export interface KnockClient {
   startKnock(i: { owner: Address; message: string; payer: Address }): Promise<StartKnockResponse>;
@@ -38,6 +46,9 @@ export interface KnockClient {
   submit(knockId: Hex, token: string): Promise<{ state: string; hspStatus: string | null }>;
   requote(knockId: Hex, token: string): Promise<StartKnockResponse>;
   status(knockId: Hex, token: string): Promise<KnockStatus>;
+  /** After a reply: read the thread, or send one follow-up (then wait for the owner's answer). */
+  thread?(knockId: Hex, token: string): Promise<KnockThread>;
+  followUp?(knockId: Hex, token: string, text: string): Promise<KnockThread>;
 }
 
 export class KnockApiError extends Error {
@@ -77,5 +88,11 @@ export class HttpKnockClient implements KnockClient {
   }
   status(knockId: Hex, token: string) {
     return this.call<KnockStatus>("GET", `/knocks/${knockId}`, token);
+  }
+  thread(knockId: Hex, token: string) {
+    return this.call<KnockThread>("GET", `/knocks/${knockId}/thread`, token);
+  }
+  followUp(knockId: Hex, token: string, text: string) {
+    return this.call<KnockThread>("POST", `/knocks/${knockId}/thread`, token, { text });
   }
 }

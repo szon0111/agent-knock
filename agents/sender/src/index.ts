@@ -9,6 +9,6 @@ export { runKnock, SenderStopped, type Prompt, type RunOptions } from "./run";
 export {
   checkStart, SenderCheckError, DEFAULT_CAP_PCT, DEFAULT_MAX_AUTH_LIFETIME_S, DEFAULT_MAX_AUTH_PAST_QUOTE_S, type Pinned,
 } from "./checks";
-export { HttpKnockClient, KnockApiError, type KnockClient, type KnockStatus, type StartKnockResponse } from "./client";
+export { HttpKnockClient, KnockApiError, type KnockClient, type KnockStatus, type KnockThread, type StartKnockResponse } from "./client";
 export { McpKnockClient } from "./mcpClient";
 export { OnChainReader, type ChainReader } from "./chain";

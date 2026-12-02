@@ -62,6 +62,9 @@ export const knocks = pgTable("knocks", {
   agentSuggestion: text("agent_suggestion"),
   agentDraft: text("agent_draft"),
   replyCandidates: jsonb("reply_candidates").$type<ReplyCandidate[]>().notNull().default([]),
+  /** When the knock was replied (the thread opens then), and when the owner closed the thread. */
+  repliedAt: ts("replied_at"),
+  threadClosedAt: ts("thread_closed_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
 }, (t) => [
   index("knocks_owner_idx").on(t.owner),
@@ -79,6 +82,15 @@ export const hspEvents = pgTable("hsp_events", {
   error: text("error"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
+
+/** Follow-up messages after a reply. Off-chain; visible only to the sender (knock token) and the owner (session). */
+export const threadMessages = pgTable("thread_messages", {
+  id: serial("id").primaryKey(),
+  knockId: text("knock_id").notNull(),
+  author: text("author").$type<"sender" | "owner">().notNull(),
+  text: text("text").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [index("thread_messages_knock_idx").on(t.knockId, t.id)]);
 
 /** One row per SIWE nonce. Single-use, valid for 10 minutes. */
 export const authNonces = pgTable("auth_nonces", {

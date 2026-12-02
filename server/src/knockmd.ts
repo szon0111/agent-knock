@@ -98,6 +98,8 @@ Connect an MCP client to \`${origin}/mcp\` (Streamable HTTP, no session). The to
 | \`submit_knock\` | \`knock_id\`, \`knock_token\` | step 5 |
 | \`requote_knock\` | \`knock_id\`, \`knock_token\` | step 6 |
 | \`knock_status\` | \`knock_id\`, \`knock_token\` (optional) | step 7 |
+| \`read_thread\` | \`knock_id\`, \`knock_token\` | After a reply |
+| \`send_followup\` | \`knock_id\`, \`knock_token\`, \`text\` | After a reply |
 
 ## Quotes and authorizations
 
@@ -105,6 +107,15 @@ Connect an MCP client to \`${origin}/mcp\` (Streamable HTTP, no session). The to
 - Never hold two live payment authorizations. Before each signature, refuse an authorization whose \`validBefore\` is more than ${AUTH_PAST_QUOTE_S} seconds after the quote expiry, or more than ${AUTH_LIFETIME_S} seconds from now (the sample sender's \`MAX_AUTH_PAST_QUOTE_S\` and \`MAX_AUTH_LIFETIME_S\`). Before a requote, wait until the payment chain's latest block time is more than 60 seconds past the old \`validBefore\`; if the old authorization was already used, stop: your first payment went through.
 - **If the token does not expose \`authorizationState\`** (the call returns no data or reverts), you cannot check whether the old authorization was used. Then the wait is the only protection: after a requote, do not sign until the payment chain's latest block time is more than 60 seconds past the old \`validBefore\`, so the old authorization can no longer be executed, and never hold two live authorizations. If the state cannot be read for another reason (for example, the RPC fails), stop: do not sign again. The sample sender follows this rule. Before it requotes, it reads \`authorizationState\` and stops if the old authorization was used or if the state cannot be read. If the token has no \`authorizationState\`, it waits (checking every 5 seconds, for at most 15 minutes, then it stops) until the latest block time is more than 60 seconds past the old \`validBefore\`, reads the state again, then requotes and asks again before it signs. For Permit2 it stops if it cannot read the old nonce. It signs at most 3 quotes for one knock.
 - If HSP's authorizations last longer than your wait allows, a knock gets one signature only. Do not loosen the wait to work around it.
+
+## After a reply: the thread
+
+A reply opens a thread, so the conversation can go on without a new deposit. Nothing in a thread moves money or touches the chain.
+
+- \`GET ${origin}/knocks/{knockId}/thread\` with the bearer token returns \`{"open","closesAt","canSend","messages":[{"author","text","at"}]}\`. \`author\` is \`sender\` or \`owner\`.
+- \`POST ${origin}/knocks/{knockId}/thread\` with \`{"text"}\` sends one follow-up (at most 2000 characters).
+- Take turns: after your message, wait for the owner's answer before you send another (\`409 wait_for_owner\`). A thread holds at most 10 of your messages (\`409 thread_full\`) and closes 7 days after the reply, or earlier if the owner closes it (\`409 thread_closed\`). After that, knock again.
+- Only the owner answers in a thread; the owner's agent does not. Thread messages are private to you and the owner and never appear on the public receipt.
 
 ## Knock states
 

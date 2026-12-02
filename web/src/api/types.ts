@@ -92,6 +92,15 @@ export interface InboxKnock {
   replyText: string | null;
   repliedBy: string | null;
   createdAt: string;
+  /** After a reply: the thread with the sender. null for knocks without a reply. */
+  thread?: KnockThread | null;
+}
+
+export interface KnockThread {
+  open: boolean;
+  closesAt: string | null;
+  canSend: boolean;
+  messages: { author: "sender" | "owner"; text: string; at: string }[];
 }
 
 /** Plan 3: GET /inbox for the signed-in owner. 401 when there is no session. */

@@ -20,7 +20,7 @@ export async function resolveReply(db: Db, id: string, replyHash: Hex, by: Addre
   const [row] = await db.select().from(knocks).where(eq(knocks.id, id));
   if (!row) return null;
   const match = (row.replyCandidates ?? []).find((c) => c.hash.toLowerCase() === replyHash.toLowerCase());
-  return transition(db, id, ["held"], "replied", { replyHash, repliedBy: getAddress(by), replyText: match?.text ?? null });
+  return transition(db, id, ["held"], "replied", { replyHash, repliedBy: getAddress(by), replyText: match?.text ?? null, repliedAt: new Date() });
 }
 
 /** 409 unless the knock is Held on-chain and replyBy has not passed (block time). */

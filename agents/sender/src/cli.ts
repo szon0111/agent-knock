@@ -24,6 +24,8 @@ const { values } = parseArgs({
     message: { type: "string" },
     transport: { type: "string", default: "http" },
     wait: { type: "boolean", default: false },
+    knock: { type: "string" },
+    followup: { type: "string" },
   },
 });
 if (values.transport !== "http" && values.transport !== "mcp") {
@@ -32,6 +34,29 @@ if (values.transport !== "http" && values.transport !== "mcp") {
 }
 
 const env = process.env;
+
+// Follow-up mode: after a reply, send one message in the knock's thread. The knock token comes from
+// KNOCK_TOKEN (the t= value of the receipt link), never from the command line, so it stays out of ps.
+if (values.followup !== undefined) {
+  const server = need("--server", values.server);
+  const knockId = need("--knock", values.knock) as Hex;
+  const token = need("KNOCK_TOKEN", env.KNOCK_TOKEN);
+  const c: KnockClient & { close?: () => Promise<void> } = values.transport === "mcp"
+    ? new McpKnockClient(new URL("/mcp", server).toString())
+    : new HttpKnockClient(server);
+  const clean = (t: string) => t.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, "?");
+  try {
+    const t = await c.followUp!(knockId, token, values.followup);
+    for (const m of t.messages) console.log(`${m.author}: ${clean(m.text)}`);
+    console.log(t.open ? `thread open until ${t.closesAt}; wait for the owner's answer before the next message` : "the thread is closed");
+  } catch (e) {
+    console.error(`stopped: ${(e as Error).message}`);
+    process.exitCode = 1;
+  } finally {
+    await c.close?.();
+  }
+  process.exit();
+}
 const reader = new OnChainReader({
   paymentRpcUrl: need("PAYMENT_RPC_URL", env.PAYMENT_RPC_URL),
   contract: getAddress(need("KNOCKBOND_ADDRESS", env.KNOCKBOND_ADDRESS)),

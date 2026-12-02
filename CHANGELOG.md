@@ -10,7 +10,8 @@ First release with live HSP payments.
 - KnockBond on Sepolia `0x6885c872a716fc0e78821b48985ab895b2ac0b6c`, verified on Sourcify (exact match).
 - Public knock receipt: `GET /api/receipts/:id` and the page `/k/:id`, from HSP's own steps to every KnockBond transaction, with explorer links.
 - Live outcomes, each `payment-safe` with attribution verified: expiry refund, junk forfeit, owner reply, and the receiving agent replying by itself (README, "End-to-end run").
-- Overview page with a diagram of how a knock moves money, and a live ledger of settled knocks (`GET /api/stats`).
+- Threads: after a reply, the sender and the owner take turns in an off-chain thread for 7 days, without a new deposit (HTTP, MCP `read_thread` and `send_followup`, the inbox, the sender library and `--followup`). At most 10 sender messages; the owner can close a thread.
+- Overview page: the rule, the newest knock as its on-chain records, counts of settled knocks (`GET /api/stats`), and where it runs.
 - Inbox profile `/i/<owner>` as a shareable knock link, with a ready-to-copy instruction for an agent.
 - `GET /api/health`: database, both chains with the relayer balance floor, HSP's last successful call, and the deployed commit.
 - The sample sender is also a library (`agents/sender/src/index.ts`): the knock flow, every pre-signature check, and HTTP and MCP clients.

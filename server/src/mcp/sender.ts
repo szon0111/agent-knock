@@ -5,11 +5,12 @@ import { z } from "zod";
 import { PERMIT2_ADDRESS } from "@agent-knock/shared";
 import { ApiError } from "../errors";
 import type { KnockService } from "../knocks/service";
+import { ThreadService } from "../knocks/thread";
 import { AUTH_LIFETIME_S, AUTH_PAST_QUOTE_S, QUOTE_CAP_PCT } from "../knockmd";
 import { errDetail } from "../redact";
 
 export const SENDER_TOOLS = [
-  "get_terms", "start_knock", "finalize_knock", "submit_knock", "requote_knock", "knock_status",
+  "get_terms", "start_knock", "finalize_knock", "submit_knock", "requote_knock", "knock_status", "read_thread", "send_followup",
 ] as const;
 
 /** The two rules from spec 5.1, repeated in every tool description (spec 5.2). */
@@ -69,6 +70,11 @@ export function buildSenderMcp(svc: KnockService, ip: string): McpServer {
   tool("knock_status", "Read a knock's state. With the knock_token it also returns the quote, the status reason and any reply text.",
     { knock_id: z.string(), knock_token: z.string().optional() },
     (a) => svc.get(a.knock_id, a.knock_token ? bearer(a.knock_token) : undefined));
+  const threads = new ThreadService(svc.rt);
+  tool("read_thread", "After a reply, read the knock's thread: whether it is open, when it closes, whether you may send now, and the follow-up messages so far.",
+    knock, (a) => threads.forSender(a.knock_id, bearer(a.knock_token)));
+  tool("send_followup", "After a reply, send one follow-up message without a new deposit. You may send one message, then must wait for the owner's answer; at most 10 per thread; the thread closes 7 days after the reply.",
+    { ...knock, text: z.string() }, (a) => threads.senderPost(a.knock_id, bearer(a.knock_token), { text: a.text }));
   return server;
 }
 

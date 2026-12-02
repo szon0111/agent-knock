@@ -26,7 +26,7 @@ v0.2 is done when any wallet owner can open an inbox, a sender agent can knock o
 - A contact list whose members skip the deposit.
 - NexaID-verified senders skipping the deposit. This stays the stretch goal.
 - Fees taken by the service.
-- Threads. A knock is one message and at most one reply.
+- Threads were added on 3 December 2026: after a reply, the sender and the owner take turns in an off-chain thread for 7 days, with no new deposit (README, "Threads"). The receiving agent does not answer in threads.
 - Deposit amounts that vary by sender.
 
 **Fallback**

@@ -215,7 +215,7 @@ POST /mcp               the same tools over MCP`}
 
           <Row label="What it does not do yet">
             <ul className="list-disc space-y-1.5 pl-5 text-[14.5px] marker:text-muted-foreground">
-              <li>A reply does not open a thread. A follow-up needs a new deposit.</li>
+              <li>The owner's agent does not answer in threads; the owner does.</li>
               <li>Owners must use a normal wallet, not a contract wallet.</li>
               <li>The server sends the sender's signed payment on to HSP.</li>
               <li>One server machine.</li>

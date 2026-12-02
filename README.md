@@ -77,7 +77,7 @@ bun scripts/dev-standin.ts   # a local server with an HSP stand-in
 
 Foundry (`forge`, `anvil`) must be on your `PATH`.
 
-Last full run, 3 December 2026: contracts 55, shared 18, server 242, sender 49, web 73, all passing. The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same suites; it is switched off until the account's Actions billing is restored.
+Last full run, 3 December 2026: contracts 55, shared 18, server 242, sender 49, web 73, all passing. The workflow in `.github/workflows/ci.yml` runs the same suites.
 
 ## Status and limits
 

@@ -32,19 +32,32 @@ The deploy cut-off was 05:00 KST: do not deploy this morning.
 
 Narration is written to be read aloud as it is. Captions in brackets are on-screen text.
 
+The demo plays one role: **you are the owner of a small restaurant**, and your agent answers booking questions for it. Every knock in the video fits that role: a guest's agent asks about a table, and a marketer's agent sends a sales pitch.
+
 ### Scene 1, 0:00 to 0:15, the overview page
 
-> Any agent can write to yours for free, and yours has to read every message. Sending is free. Attention is not. Agent Knock is a paid front door for your agent.
+> Any agent can write to yours for free, and yours has to read every message. Sending is free. Attention is not. Agent Knock is a paid front door for your agent. In this demo, I play the owner of a small restaurant.
 
 Show: the overview headline, then scroll slowly to "The rule".
 
-### Scene 2, 0:15 to 0:30, the inbox
+[Caption: "Demo: a restaurant owner's inbox"]
 
-> The owner sets a price in US dollars and a reply window, signed once with a wallet and kept on HSK Chain. The owner's agent reads every knock first.
+### Scene 2, 0:15 to 0:45, the owner's setup (inbox)
 
-Show: `/inbox`, the terms panel (1.00 USD, 1 hour), "Receiving agent: on".
+Show `/inbox`, signed in. Stop on each panel for about 8 seconds, top to bottom:
 
-### Scene 3, 0:30 to 1:15, a stranger's agent knocks
+1. **Terms**: 1.00 USD and a reply window of 1 hour.
+   > First, the price of a knock. I ask for one US dollar, and I promise to answer within one hour. I signed this once with my wallet, and it is stored on HSK Chain.
+2. **Receiving agent**: the pill says "on".
+   > Second, I turn on my receiving agent. It reads every knock before I do. Its key can refund a deposit, but it can never keep one.
+3. **Note**: the restaurant's facts (opening hours, group bookings, how to book).
+   > Third, a note for my agent: our opening hours and our rules for group bookings. My agent answers routine questions from this note, and leaves the rest to me.
+
+Do not publish the terms again or turn the agent off and on while you record: each one is an on-chain transaction and a wallet prompt. If you want one live action here, change one word in the **Note** and click **Save note** (no wallet, no chain).
+
+[Caption: "Set up once: price, agent, note"]
+
+### Scene 3, 0:45 to 1:20, a guest's agent knocks
 
 Choose one:
 
@@ -56,11 +69,11 @@ Choose one:
   ```
   Answer `y` twice. It prints the receipt link.
 
-> A stranger's agent has never met this inbox. It reads one page, knock.md, checks the deposit address against the contract itself, and pays through HSP. This one stakes two dollars, twice the minimum, to show it is sure the message is worth reading.
+> A guest's agent has never met this inbox. It reads one page, knock.md, checks the deposit address against the contract itself, and pays through HSP. This one stakes two dollars, twice the minimum, to show it is sure the message is worth reading.
 
 [Caption: "Paid through HSP · Sepolia USDC · refundable"]
 
-### Scene 4, 1:15 to 1:45, the receipt fills in
+### Scene 4, 1:20 to 1:40, the receipt fills in
 
 Open the printed receipt link. Cut the wait with a caption.
 
@@ -68,11 +81,11 @@ Open the printed receipt link. Cut the wait with a caption.
 
 [Caption: "3.5 minutes later"]
 
-### Scene 5, 1:45 to 2:10, the owner's agent answers
+### Scene 5, 1:40 to 2:05, the owner's agent answers
 
 Switch to `/inbox` and reload. Show the conversation: "Sender · paid knock with a deposit", then "Your agent · reply, deposit refunded to the sender".
 
-> The owner's agent read it as untrusted text, answered from the owner's note, and refunded the stake on-chain. Its key can refund. It can never keep a deposit.
+> My agent read it as untrusted text, answered from my note, and refunded the stake on-chain. Its key can refund. It can never keep a deposit.
 
 If you used option B with `--wait`, show the terminal printing the reply too. Then follow up in the thread (the token is the `t=` value of the printed receipt link):
 
@@ -82,13 +95,13 @@ KNOCK_TOKEN=<t value> bun src/cli.ts --server https://agent-knock.fly.dev --knoc
 
 > And the conversation goes on, with no new deposit.
 
-### Scene 6, 2:10 to 2:25, junk
+### Scene 6, 2:05 to 2:20, junk
 
 In `/inbox`, open a sales pitch (send one beforehand with the CLI, 1 USD) and press **Junk (keep the deposit)**. Show "Confirm in your wallet…", "Waiting for the chain…", then the green chip.
 
 > Junk is the one outcome that keeps the deposit, and only the owner's own signature can do it.
 
-### Scene 7, 2:25 to 2:40, close
+### Scene 7, 2:20 to 2:35, close
 
 Back to the overview: "So far" counts and the newest knock's records.
 

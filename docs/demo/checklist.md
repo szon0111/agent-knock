@@ -24,7 +24,7 @@ Every line must say `ok` before you leave for the venue and again at T−15.
 
 1. Run the pre-flight. Fix every `FAIL`.
 2. In `/inbox`, set the reply window to 1 hour or more, so a knock sent before the slot does not expire on stage.
-3. Make sure the owner's note covers the demo question (the agent answers routine questions from the note).
+3. Make sure the owner's note reads as a restaurant's (opening hours, group bookings) and covers the demo question. The agent answers routine questions from the note.
 4. Save each README receipt as a PDF from the browser (`/k/<knockId>`, Print, Save as PDF), and download the video. Keep both on the laptop for an offline backup.
 5. Charge the laptop. Log in to the wallet extension. Test the venue Wi-Fi if you can; have a phone hotspot ready.
 

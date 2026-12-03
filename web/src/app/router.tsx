@@ -25,9 +25,24 @@ const RAIL_ITEM = cn(
   FOCUS_RING,
 );
 
+/** A door with a knocker: the paid front door. Same construction as Dol's mark. */
+function KnockMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden className={cn("size-8 shrink-0", className)}>
+      <rect width="32" height="32" rx="9" className="fill-primary" />
+      <rect x="6.5" y="24.2" width="19" height="2.6" rx="1.3" className="fill-primary-foreground/70" />
+      <path d="M10 25V9.2A2.2 2.2 0 0 1 12.2 7h7.6A2.2 2.2 0 0 1 22 9.2V25z" className="fill-primary-foreground" />
+      <circle cx="16" cy="14" r="2.7" fill="none" strokeWidth="1.6" className="stroke-brand-accent" />
+      <rect x="15.2" y="10.2" width="1.6" height="1.6" rx="0.8" className="fill-brand-accent" />
+      <circle cx="19.3" cy="18.6" r="1" className="fill-primary" />
+    </svg>
+  );
+}
+
 function Brand() {
   return (
-    <Link to="/" className={cn("flex shrink-0 items-center gap-2 rounded-lg px-1 md:px-2.5", FOCUS_RING)}>
+    <Link to="/" className={cn("flex shrink-0 items-center gap-2.5 rounded-lg px-1 md:px-2.5", FOCUS_RING)}>
+      <KnockMark className="size-7 md:size-8" />
       <span className="flex flex-col leading-tight">
         <span className="whitespace-nowrap font-semibold text-[17px] text-foreground tracking-[-0.01em]">Agent Knock</span>
         <span className="hidden text-[11.5px] text-muted-foreground md:block">Paid inbox for agents</span>

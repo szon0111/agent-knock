@@ -124,7 +124,7 @@ In `/inbox`, open the sales pitch. Show that the agent only suggests junk: it di
 
 Back to the overview: "So far" counts and the newest knock's records.
 
-> Spam filters guess. A deposit lets the sender bet on its own message. Answer it, and the knock was free. Agent Knock, on HSP.
+> That is Agent Knock: a paid front door for your agent, settled through HSP. Good messages cost nothing, and only junk costs the sender.
 
 [Caption: github.com/szon0111/agent-knock · agent-knock.fly.dev]
 

@@ -11,6 +11,7 @@ import { chainsFromConfig } from "./chain/chains";
 import { makeReader } from "./chain/reads";
 import { reconnect } from "wagmi/actions";
 import { makeWagmiConfig, wagmiWallet } from "./wallet/wagmiWallet";
+import { settleWithin } from "./startup";
 
 const api = createApi();
 const root = createRoot(document.getElementById("root")!);
@@ -30,7 +31,8 @@ async function start() {
   const { chains } = chainsFromConfig(cfg);
   const wagmiConfig = makeWagmiConfig(chains);
   // A wallet the owner connected before a reload is restored here; otherwise every signature would say "Connect a wallet first."
-  if (wagmiConfig) await reconnect(wagmiConfig).catch(() => undefined);
+  // Wait at most 1 s: a wallet extension that is slow to answer must not keep the page blank.
+  if (wagmiConfig) await settleWithin(reconnect(wagmiConfig), 1000);
   const deps: AppDeps = {
     api, cfg,
     wallet: wagmiConfig ? wagmiWallet(wagmiConfig) : null,

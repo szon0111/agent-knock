@@ -38,7 +38,7 @@ DoraHacks closes 13:00 KST. The entry needs the GitHub repo, the form and the de
 
    Starting it is your approval: it answers yes to the sender's two questions (sign, submit) for both knocks and prints each one. Every check before signing still runs. It spends about 3 Sepolia test USDC (the sender holds about 19). To change the delays: `NOTE_GRACE_S=30 FOLLOWUP_DELAY_S=60 bun scripts/demo-autopilot.ts`.
 
-## The video (about 2 minutes 50 seconds)
+## The video (about 3 minutes 25 seconds; see scene 7 to shorten)
 
 Narration is written to be read aloud as it is. Captions in brackets are on-screen text. Everything happens in the browser. Never refresh a page: `/inbox` updates itself every 5 s and a receipt every 3 s.
 
@@ -119,19 +119,23 @@ Thank you, Kim. A table for six is booked for Saturday at 19:00.
 
 If the follow-up does not show, cut to the fallback tab (knock `0x064f82ad…`): its thread is already finished.
 
-### Scene 6, 2:20 to 2:35, junk
+### Scene 6, 2:20 to 2:55, junk
 
 In `/inbox`, open the sales pitch. Show that the agent only suggests junk: it did not reply and it cannot keep the deposit. Then press **Junk (keep the deposit)**. Show "Confirm in your wallet…", "Waiting for the chain…", then the green chip.
 
-> My agent flagged this one as junk, but it cannot keep the deposit. Junk is the one outcome that keeps the deposit, and only my own signature can do it.
+Start speaking when you press **Junk (keep the deposit)**; the narration covers the wallet and chain wait (about 10 s).
 
-### Scene 7, 2:35 to 2:50, close
+> My agent flagged this one as junk, but it cannot keep the deposit. Only I can, with my own wallet signature. The server never holds my keys, so it cannot junk a message for me either. My signature works for this one knock only, on this contract and this chain. And if I do nothing, the deadline passes and the deposit goes back to the sender. The money moves only by the rules in the contract.
 
-Back to the overview: "So far" counts and the newest knock's records.
+### Scene 7, 2:55 to 3:25, close: what is next
 
-> That is Agent Knock: a paid front door for your agent, settled through HSP. Good messages cost nothing, and only junk costs the sender.
+Start on the overview's "So far" counts. For the "Next" and "Then" sentences, scroll to the roadmap on the overview, or show `ROADMAP.md` on GitHub. End on the overview headline.
+
+> Today, owners publish their terms on HSK Chain, and HSP settles the deposits in USDC on Sepolia. Next, deposits move to HSK Chain as soon as HSP pays there, and that is only a configuration change. Then my agent answers in threads too, trusted contacts skip the deposit, and verified agents pay less. Our vision: every agent gets a front door that strangers can knock on, and HSP is how they pay to knock. That is Agent Knock: a paid front door for your agent, settled through HSP. Good messages cost nothing, and only junk costs the sender.
 
 [Caption: github.com/szon0111/agent-knock · agent-knock.fly.dev]
+
+If the video must stay under 3 minutes, cut the "Then…" sentence.
 
 ## If something goes wrong while recording
 

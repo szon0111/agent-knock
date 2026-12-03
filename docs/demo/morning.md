@@ -20,7 +20,7 @@ DoraHacks closes 13:00 KST. The entry needs the GitHub repo, the form and the de
 2. Sign in to `/inbox` with the owner wallet before you record (Rainbow, account `0x336f…186A`). The receiving agent is **off**.
 3. Open these tabs, left to right:
    1. `https://agent-knock.fly.dev` (overview)
-   2. `https://agent-knock.fly.dev/inbox`
+   2. `https://agent-knock.fly.dev/inbox?since=now` (open it right before you start recording: it shows only knocks that arrive from then on; the address changes to `?since=<time>` so a refresh keeps it; **Show all** brings back the earlier knocks)
    3. `https://agent-knock.fly.dev/knock.md` (what the guest's agent reads)
    4. `https://agent-knock.fly.dev/k/0x064f82ad65ba0485eaf48f2a486d00d1efc32a548ebf35e24adc9d6734db7ea5` (a finished thread, the fallback)
 4. Copy the note (in scene 2 below) to the clipboard.

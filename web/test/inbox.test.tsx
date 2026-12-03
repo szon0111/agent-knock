@@ -71,6 +71,20 @@ describe("InboxPage", () => {
     expect(log).toContain("signMessage");
   });
 
+  test("?since=now hides earlier knocks, pins the moment in the address and offers Show all", async () => {
+    window.history.replaceState(null, "", "/inbox?since=now");
+    try {
+      renderWith(<InboxPage />, { wallet: wallet().w, api: { inbox: async () => inbox(), terms: termsApi } });
+      expect((await screen.findByText(/1 earlier hidden/)).textContent).toContain("New since");
+      expect(screen.queryByTestId(`message-${KID}`)).toBeNull();
+      expect(screen.getByText(/No knocks yet/)).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Show all" }).getAttribute("href")).toBe("/inbox");
+      expect(window.location.search).toMatch(/^\?since=\d+$/);
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   test("a hostile message renders as text", async () => {
     renderWith(<InboxPage />, { wallet: wallet().w, api: { inbox: async () => inbox(), terms: termsApi } });
     const msg = await screen.findByTestId(`message-${KID}`);

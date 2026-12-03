@@ -12,6 +12,7 @@ import { messageOf } from "./inbox/errors";
 import { KnockCard } from "./inbox/KnockCard";
 import { NoteForm } from "./inbox/NoteForm";
 import { TermsForm } from "./inbox/TermsForm";
+import { knocksSince, sinceFromSearch } from "./inboxSince";
 
 /** Held knocks first, the biggest stake first; then the rest, newest first (the server's order). */
 function byStake(knocks: InboxKnock[]): InboxKnock[] {
@@ -24,6 +25,14 @@ export function InboxPage() {
   const qc = useQueryClient();
   const [status, setStatus] = useState<string | null>(null);
   const [, setTick] = useState(0);
+  // ?since=now: show only knocks that arrive from now on. Pin the moment in the address so a refresh keeps it.
+  const [since] = useState(() => {
+    const t = sinceFromSearch(window.location.search, Date.now());
+    if (t !== null && new URLSearchParams(window.location.search).get("since") === "now") {
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}?since=${t}`);
+    }
+    return t;
+  });
   const inbox = useQuery({ queryKey: ["inbox"], queryFn: () => api.inbox(), enabled: cfg.ready && wallet !== null, refetchInterval: 5000 });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["inbox"] });
 
@@ -75,6 +84,8 @@ export function InboxPage() {
   }
 
   const data = inbox.data;
+  const knocks = knocksSince(data.knocks, since);
+  const hidden = data.knocks.length - knocks.length;
   return (
     <div className="space-y-5">
       <PageHeader
@@ -98,10 +109,15 @@ export function InboxPage() {
         <DelegateSwitch owner={data.owner} wallet={wallet} delegateAddress={data.delegateAddress} on={data.delegateOn} onDone={refresh} />
         <NoteForm initial={data.note} />
       </div>
-      <Panel title="Knocks" subtitle={data.knocks.length > 0 ? `${data.knocks.length} in this inbox` : undefined}>
-        {data.knocks.length === 0 ? <EmptyState>No knocks yet. When an agent pays to reach you, its message appears here.</EmptyState> : (
+      <Panel
+        title="Knocks"
+        subtitle={since !== null
+          ? <span>New since {new Date(since).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}{hidden > 0 ? <> · {hidden} earlier hidden · <a className="text-primary hover:underline" href="/inbox">Show all</a></> : null}</span>
+          : knocks.length > 0 ? `${knocks.length} in this inbox` : undefined}
+      >
+        {knocks.length === 0 ? <EmptyState>No knocks yet. When an agent pays to reach you, its message appears here.</EmptyState> : (
           <ul className="space-y-3">
-            {byStake(data.knocks).map((k) => <KnockCard key={k.knockId} k={k} owner={data.owner} wallet={wallet} onDone={refresh} />)}
+            {byStake(knocks).map((k) => <KnockCard key={k.knockId} k={k} owner={data.owner} wallet={wallet} onDone={refresh} />)}
           </ul>
         )}
       </Panel>

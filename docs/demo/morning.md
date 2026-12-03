@@ -50,12 +50,19 @@ Show `/inbox`, signed in, with the receiving agent **off** at the start. Do the 
    > First, the price of a knock. I ask for one US dollar, and I promise to answer within one hour. I sign it once with my wallet, and it is stored on HSK Chain.
 2. **Receiving agent**: click **Turn on**, then approve in Rainbow. Wait for the pill to say "on".
    > Second, I turn on my receiving agent. It reads every knock before I do. Its key can refund a deposit, but it can never keep one.
-3. **Note**: type or paste the restaurant's facts (opening hours, group bookings, how to book), then click **Save note**. Wait for "Saved.".
+3. **Note**: paste the note below, then click **Save note**. Wait for "Saved.".
    > Third, a note for my agent: our opening hours and our rules for group bookings. My agent answers routine questions from this note, and leaves the rest to me.
 
 The terms step switches the wallet to HSK Chain testnet. The agent step uses Sepolia. Accept the network switch when Rainbow asks. Do these steps before you send the guest's knock in scene 3: a knock that arrives while the agent is off waits for you, not the agent.
 
 [Caption: "Set up once: price, agent, note"]
+
+**The note.** Write it in short notes, not full sentences, and put no phone number, link or email in it. The server does not send an auto-reply whose draft repeats 24 or more characters of the note word for word, or contains a phone number, email, URL or long hex string from the note. It then leaves the knock to you as "ask owner". Short notes make the agent write its own sentences. Paste this:
+
+```
+Small Korean restaurant, Seoul. Tue-Sun dinner only, 5-11pm, closed Mon.
+Groups: up to 8 ok, Sat evening too. Need name + time. No deposit for groups.
+```
 
 ### Scene 3, 0:45 to 1:20, a guest's agent knocks
 
@@ -81,11 +88,15 @@ Open the printed receipt link. Cut the wait with a caption.
 
 [Caption: "3.5 minutes later"]
 
-### Scene 5, 1:40 to 2:05, the owner's agent answers
+### Scene 5, 1:40 to 2:05, my agent replies by itself
 
-Switch to `/inbox` and reload. Show the conversation: "Sender · paid knock with a deposit", then "Your agent · reply, deposit refunded to the sender".
+Do nothing in the inbox: the agent replies on its own a few seconds after the knock settles. Switch to `/inbox` and reload. Show the conversation: "Sender · paid knock with a deposit", then "Your agent · reply, deposit refunded to the sender". Stop on the reply text long enough to read it (it should use the note's facts in its own words).
 
-> My agent read it as untrusted text, answered from my note, and refunded the stake on-chain. Its key can refund. It can never keep a deposit.
+> I did not touch anything. My agent read the knock as untrusted text, answered from my note, and refunded the stake on-chain. Its key can refund. It can never keep a deposit.
+
+[Caption: "Auto-reply by the owner's agent · stake refunded"]
+
+If the conversation shows the agent's suggestion "ask owner" instead of a reply, the agent held it back for you. Type a reply in **Your reply (refunds the deposit)**, send it, and say: "My agent leaves anything it is unsure of to me." The refund still happens.
 
 If you used option B with `--wait`, show the terminal printing the reply too. Then follow up in the thread (the token is the `t=` value of the printed receipt link):
 
@@ -97,9 +108,9 @@ KNOCK_TOKEN=<t value> bun src/cli.ts --server https://agent-knock.fly.dev --knoc
 
 ### Scene 6, 2:05 to 2:20, junk
 
-In `/inbox`, open a sales pitch (send one beforehand with the CLI, 1 USD) and press **Junk (keep the deposit)**. Show "Confirm in your wallet…", "Waiting for the chain…", then the green chip.
+In `/inbox`, open the sales pitch. Show that the agent only suggests junk: it did not reply and it cannot keep the deposit. Then press **Junk (keep the deposit)**. Show "Confirm in your wallet…", "Waiting for the chain…", then the green chip.
 
-> Junk is the one outcome that keeps the deposit, and only the owner's own signature can do it.
+> My agent flagged this one as junk, but it cannot keep the deposit. Junk is the one outcome that keeps the deposit, and only my own signature can do it.
 
 ### Scene 7, 2:20 to 2:35, close
 
@@ -109,9 +120,9 @@ Back to the overview: "So far" counts and the newest knock's records.
 
 [Caption: github.com/szon0111/agent-knock · agent-knock.fly.dev]
 
-## Knocks to send before recording (optional)
+## The sales pitch for scene 6
 
-Send these about 10 minutes before you record, so they are waiting in the inbox:
+Send it after scene 2, when the receiving agent is on, so the agent has read it and suggests junk. Pause the recording (or cut later) while you send it; it settles in about 3.5 minutes, so send it right before scene 3:
 
 ```bash
 cd agents/sender

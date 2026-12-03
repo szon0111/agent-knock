@@ -42,18 +42,18 @@ Show: the overview headline, then scroll slowly to "The rule".
 
 [Caption: "Demo: a restaurant owner's inbox"]
 
-### Scene 2, 0:15 to 0:45, the owner's setup (inbox)
+### Scene 2, 0:15 to 0:45, the owner's setup (inbox), done live
 
-Show `/inbox`, signed in. Stop on each panel for about 8 seconds, top to bottom:
+Show `/inbox`, signed in, with the receiving agent **off** at the start. Do the three steps on camera, top to bottom. Cut the wallet and chain waits in the edit.
 
-1. **Terms**: 1.00 USD and a reply window of 1 hour.
-   > First, the price of a knock. I ask for one US dollar, and I promise to answer within one hour. I signed this once with my wallet, and it is stored on HSK Chain.
-2. **Receiving agent**: the pill says "on".
+1. **Terms**: set 1.00 USD and a reply window of 1 hour, click **Publish terms**, then approve in Rainbow. Wait for "Terms published".
+   > First, the price of a knock. I ask for one US dollar, and I promise to answer within one hour. I sign it once with my wallet, and it is stored on HSK Chain.
+2. **Receiving agent**: click **Turn on**, then approve in Rainbow. Wait for the pill to say "on".
    > Second, I turn on my receiving agent. It reads every knock before I do. Its key can refund a deposit, but it can never keep one.
-3. **Note**: the restaurant's facts (opening hours, group bookings, how to book).
+3. **Note**: type or paste the restaurant's facts (opening hours, group bookings, how to book), then click **Save note**. Wait for "Saved.".
    > Third, a note for my agent: our opening hours and our rules for group bookings. My agent answers routine questions from this note, and leaves the rest to me.
 
-Do not publish the terms again or turn the agent off and on while you record: each one is an on-chain transaction and a wallet prompt. If you want one live action here, change one word in the **Note** and click **Save note** (no wallet, no chain).
+The terms step switches the wallet to HSK Chain testnet. The agent step uses Sepolia. Accept the network switch when Rainbow asks. Do these steps before you send the guest's knock in scene 3: a knock that arrives while the agent is off waits for you, not the agent.
 
 [Caption: "Set up once: price, agent, note"]
 

@@ -84,13 +84,16 @@ For the last sentence ("This one stakes two dollars…"), scroll to the section 
 
 [Caption: "Paid through HSP · Sepolia USDC · refundable"]
 
-### Scene 4, 1:20 to 1:40, the receipt
+### Scene 4, 1:20 to 1:40, the knock arrives, then its receipt
 
-Cut the wait (about 3.5 minutes) with a caption. In `/inbox`, wait (do not refresh; the inbox updates every 5 s): the guest's knock appears, with its 2 USD stake. Open its receipt with the knock link.
-
-> Every step is public: HSP's order and quote, the signed payment, payment-safe, attribution verified, and the contract holding the deposit.
+Cut the wait (about 3.5 minutes) with a caption.
 
 [Caption: "3.5 minutes later"]
+
+1. In `/inbox`, wait (do not refresh; the inbox updates every 5 s): the guest's knock appears, with its 2 USD stake.
+   > A few minutes later, HSP has settled the payment, and the guest's message is in my inbox, with its two-dollar stake.
+2. Open its receipt with the knock link.
+   > Each knock has a public receipt. It shows every step: HSP's order and quote, the signed payment, payment-safe, attribution verified, and the contract holding the deposit.
 
 ### Scene 5, 1:40 to 2:05, my agent replies by itself
 

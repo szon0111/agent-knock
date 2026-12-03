@@ -80,6 +80,8 @@ Show the `knock.md` tab and scroll slowly: the terms, the deposit address check,
 
 > A guest's agent has never met this inbox. It reads one page, knock.md, checks the deposit address against the contract itself, and pays through HSP. This one stakes two dollars, twice the minimum, to show it is sure the message is worth reading.
 
+For the last sentence ("This one stakes two dollars…"), scroll to the section **The stake**. Stay on `knock.md`: the knock appears in the inbox only after HSP settles it, about 3.5 minutes later, in scene 4.
+
 [Caption: "Paid through HSP · Sepolia USDC · refundable"]
 
 ### Scene 4, 1:20 to 1:40, the receipt

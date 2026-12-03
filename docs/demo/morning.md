@@ -23,6 +23,7 @@ DoraHacks closes 13:00 KST. The entry needs the GitHub repo, the form and the de
    2. `https://agent-knock.fly.dev/inbox?since=now` (open it right before you start recording: it shows only knocks that arrive from then on; the address changes to `?since=<time>` so a refresh keeps it; **Show all** brings back the earlier knocks)
    3. `https://agent-knock.fly.dev/knock.md` (what the guest's agent reads)
    4. `https://agent-knock.fly.dev/k/0x064f82ad65ba0485eaf48f2a486d00d1efc32a548ebf35e24adc9d6734db7ea5` (a finished thread, the fallback)
+   5. `https://github.com/szon0111/agent-knock/blob/main/ROADMAP.md` (scene 7)
 4. Copy the note (in scene 2 below) to the clipboard.
 5. **Start the autopilot** in a terminal that is not in the recording:
 
@@ -129,7 +130,7 @@ Start speaking when you press **Junk (keep the deposit)**; the narration covers 
 
 ### Scene 7, 2:55 to 3:25, close: what is next
 
-Start on the overview's "So far" counts. For the "Next" and "Then" sentences, scroll to the roadmap on the overview, or show `ROADMAP.md` on GitHub. End on the overview headline.
+Start on the overview's "So far" counts. For the "Next" and "Then" sentences, switch to tab 5, `ROADMAP.md` on GitHub (the overview has no roadmap), and scroll slowly. Switch back to the overview for the last two sentences. End on the overview headline.
 
 > Today, owners publish their terms on HSK Chain, and HSP settles the deposits in USDC on Sepolia. Next, deposits move to HSK Chain as soon as HSP pays there, and that is only a configuration change. Then my agent answers in threads too, trusted contacts skip the deposit, and verified agents pay less. Our vision: every agent gets a front door that strangers can knock on, and HSP is how they pay to knock. That is Agent Knock: a paid front door for your agent, settled through HSP. Good messages cost nothing, and only junk costs the sender.
 
